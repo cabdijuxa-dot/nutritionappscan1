@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>NutriScan – AI Food Safety Guard v4</title>
+<meta name="description" content="AI-powered food safety analysis. Scan food labels, detect allergens, and get personalized nutrition insights."/>
+<meta name="theme-color" content="#1D9E75"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="NutriScan"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+
+<!-- Open Graph for link sharing -->
+<meta property="og:title" content="NutriScan – AI Food Safety Guard"/>
+<meta property="og:description" content="Scan any food, drink or supplement. Get AI-powered allergen alerts and nutrition analysis instantly."/>
+<meta property="og:type" content="website"/>
+<meta property="og:image" content="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='100' fill='%231D9E75'/%3E%3Ctext x='256' y='320' font-size='260' text-anchor='middle' fill='white'%3E🥗%3C/text%3E%3C/svg%3E"/>
+
+<!-- PWA Manifest (inline via JS) -->
+<script>
+(function(){
+  const manifest = {
+    name: "NutriScan – Food Safety Guard",
+    short_name: "NutriScan",
+    description: "AI-powered food safety and nutrition analysis",
+    start_url: "./",
+    display: "standalone",
+    background_color: "#F0EFE9",
+    theme_color: "#1D9E75",
+    orientation: "portrait",
+    categories: ["health", "food", "medical"],
+    icons: [
+      { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='38' fill='%231D9E75'/%3E%3Ctext x='96' y='130' font-size='110' text-anchor='middle'%3E🥗%3C/text%3E%3C/svg%3E", sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+      { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='100' fill='%231D9E75'/%3E%3Ctext x='256' y='330' font-size='280' text-anchor='middle'%3E🥗%3C/text%3E%3C/svg%3E", sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('link');
+  link.rel = 'manifest'; link.href = url;
+  document.currentScript.parentNode.appendChild(link);
+})();
+</script>
+
+<!-- Service Worker for offline support -->
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    const swCode = `
+const CACHE='nutriscan-v1';
+const ASSETS=['/'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));self.skipWaiting();});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
+self.addEventListener('fetch',e=>{
+  if(e.request.url.includes('generativelanguage.googleapis.com'))return;
+  e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{
+    if(res&&res.status===200&&res.type==='basic'){const clone=res.clone();caches.open(CACHE).then(c=>c.put(e.request,clone));}
+    return res;
+  }).catch(()=>caches.match('/'))));
+});`;
+    const blob = new Blob([swCode],{type:'application/javascript'});
+    navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
+  });
+}
+</script>
+<style>
+  :root {
+    --green:#1D9E75;--green-light:#EAF3DE;--green-dark:#0F6E56;
+    --red:#E24B4A;--red-light:#FCEBEB;--red-dark:#A32D2D;
+    --amber:#EF9F27;--amber-light:#FAEEDA;--amber-dark:#854F0B;
+    --blue:#185FA5;--blue-light:#E6F1FB;
+    --gray:#F5F5F3;--gray2:#E8E8E4;--gray3:#9A9A94;
+    --text:#1C1C1A;--text2:#5A5A56;--text3:#9A9A94;
+    --white:#FFFFFF;--border:rgba(0,0,0,0.09);
+    --radius:16px;--radius-sm:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F0EFE9;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:0;}
+  .app{width:100%;max-width:420px;background:var(--white);min-height:100vh;display:flex;flex-direction:column;box-shadow:0 0 40px rgba(0,0,0,0.12);position:relative;}
+
+  /* ── DESKTOP RESPONSIVE ── */
+  @media(min-width:769px){
+    body{padding:0;align-items:stretch;}
+    .app{max-width:100%;min-height:100vh;box-shadow:none;display:grid;grid-template-columns:240px 1fr;grid-template-rows:64px 1fr;grid-template-areas:"header header" "sidenav main";}
+    .header{grid-area:header;padding:0 28px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:20;background:var(--white);}
+    .tabs{display:none!important;}
+    .bottom-nav{display:none!important;}
+    .screen{padding:28px 36px 48px;gap:20px;}
+    /* Side nav */
+    .side-nav{grid-area:sidenav;display:flex!important;flex-direction:column;gap:4px;padding:20px 14px;border-right:1px solid var(--border);position:sticky;top:64px;height:calc(100vh - 64px);overflow-y:auto;background:var(--white);}
+    .side-nav-btn{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:10px;cursor:pointer;color:var(--text2);font-size:14px;font-weight:500;transition:all 0.15s;}
+    .side-nav-btn svg{width:20px;height:20px;flex-shrink:0;color:var(--text3);}
+    .side-nav-btn:hover{background:var(--gray);color:var(--text);}
+    .side-nav-btn.active{background:var(--green-light);color:var(--green-dark);}
+    .side-nav-btn.active svg{color:var(--green);}
+    .side-nav-sep{height:1px;background:var(--border);margin:8px 0;}
+    .side-nav-signout{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;cursor:pointer;color:var(--red-dark);font-size:13px;font-weight:500;background:var(--red-light);border:1px solid #F09595;transition:all 0.15s;}
+    .side-nav-signout:hover{background:#F7C1C1;}
+    .side-nav-signout svg{width:16px;height:16px;flex-shrink:0;}
+    /* Main content area */
+    .app-main{grid-area:main;overflow-y:auto;background:#F9F9F7;}
+    /* Desktop 2-col layouts */
+    .desktop-two-col{display:grid!important;grid-template-columns:1fr 1fr;gap:20px;align-items:start;}
+    .desktop-two-col-scan{display:grid!important;grid-template-columns:1fr 1fr;gap:20px;align-items:start;}
+    .scan-col-left,.scan-col-right{display:flex!important;flex-direction:column;gap:16px;}
+    .scan-col-right{min-height:200px;display:flex!important;flex-direction:column;gap:16px;}
+    .profile-grid{grid-template-columns:repeat(3,1fr)!important;}
+    /* Wider header sign out button visible */
+    .header-signout-btn{display:flex!important;}
+    /* history & profile desktop grids */
+    #screen-history .history-list-inner{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  }
+  @media(max-width:768px){
+    .side-nav{display:none!important;}
+    .app-main{display:contents;}
+    .desktop-two-col,.desktop-two-col-scan{display:contents;}
+    .scan-col-left,.scan-col-right{display:contents;}
+    .header-signout-btn{display:none!important;}
+  }
+
+  /* Language selector splash */
+  .lang-splash{position:fixed;inset:0;background:linear-gradient(160deg,#0F6E56 0%,#1D9E75 50%,#5DCAA5 100%);z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
+  .lang-splash.hidden{display:none;}
+  .lang-logo{width:72px;height:72px;background:rgba(255,255,255,0.2);border-radius:20px;display:flex;align-items:center;justify-content:center;margin-bottom:18px;border:2px solid rgba(255,255,255,0.35);}
+  .lang-logo svg{width:40px;height:40px;fill:white;}
+  .lang-title{font-size:26px;font-weight:800;color:white;letter-spacing:-0.5px;margin-bottom:6px;}
+  .lang-sub{font-size:14px;color:rgba(255,255,255,0.8);margin-bottom:30px;text-align:center;}
+  .lang-prompt{font-size:13px;font-weight:600;color:rgba(255,255,255,0.7);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:14px;}
+  .lang-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;width:100%;max-width:340px;max-height:55vh;overflow-y:auto;padding-right:4px;}
+  .lang-grid::-webkit-scrollbar{width:4px;}
+  .lang-grid::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.3);border-radius:2px;}
+  .lang-btn{padding:11px 14px;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);border-radius:12px;color:white;font-size:13px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:8px;transition:background 0.2s;}
+  .lang-btn:hover{background:rgba(255,255,255,0.28);}
+  .lang-btn .flag{font-size:18px;}
+  .lang-btn .lname{flex:1;text-align:left;}
+  .lang-btn .lnative{font-size:11px;opacity:0.7;}
+
+  /* Header */
+  .header{padding:52px 20px 14px;background:var(--white);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+  @media(min-width:769px){
+    .header{padding:0 28px!important;height:64px;}
+  }
+  .logo{display:flex;align-items:center;gap:8px;}
+  .logo-icon{width:34px;height:34px;background:var(--green);border-radius:10px;display:flex;align-items:center;justify-content:center;}
+  .logo-icon svg{width:20px;height:20px;fill:white;}
+  .logo-text{font-size:20px;font-weight:700;color:var(--text);letter-spacing:-0.4px;}
+  .logo-sub{font-size:11px;color:var(--text3);margin-top:1px;}
+  .header-right{display:flex;align-items:center;gap:8px;}
+  .lang-pill{padding:5px 10px;background:var(--green-light);border:1px solid var(--green);border-radius:20px;font-size:12px;font-weight:600;color:var(--green-dark);cursor:pointer;display:flex;align-items:center;gap:4px;}
+
+  /* Tabs */
+  .tabs{display:flex;background:var(--white);border-bottom:1px solid var(--border);overflow-x:auto;}
+  .tab{flex:1;min-width:60px;padding:11px 4px;text-align:center;font-size:12px;font-weight:500;color:var(--text3);cursor:pointer;border-bottom:2.5px solid transparent;transition:all 0.2s;white-space:nowrap;}
+  .tab.active{color:var(--green);border-bottom-color:var(--green);}
+
+  /* Screens */
+  .screen{display:none;flex:1;flex-direction:column;overflow-y:auto;padding:18px 16px 100px;gap:16px;}
+  .screen.active{display:flex;}
+  .section-label{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:-8px;}
+
+  /* Scan */
+  .scan-area{background:var(--gray);border:2px dashed var(--gray2);border-radius:var(--radius);min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:border-color 0.2s,background 0.2s;position:relative;overflow:hidden;}
+  .scan-area:hover{border-color:var(--green);background:var(--green-light);}
+  .scan-area.has-image{border-style:solid;border-color:var(--gray2);}
+  .scan-area img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;border-radius:14px;}
+  .scan-area .overlay{position:relative;z-index:1;text-align:center;background:rgba(0,0,0,0.45);padding:10px 18px;border-radius:20px;}
+  .scan-area .overlay span{font-size:13px;color:white;font-weight:500;}
+  .scan-placeholder{text-align:center;}
+  .scan-placeholder svg{width:44px;height:44px;color:var(--green);margin-bottom:6px;}
+  .scan-placeholder p{font-size:14px;color:var(--text2);font-weight:500;}
+  .scan-placeholder span{font-size:12px;color:var(--text3);}
+  #file-input{display:none;}
+
+  .input-row{display:flex;gap:8px;}
+  .input-row input{flex:1;padding:11px 14px;border:1px solid var(--gray2);border-radius:var(--radius-sm);font-size:14px;color:var(--text);background:var(--white);outline:none;transition:border-color 0.2s;}
+  .input-row input:focus{border-color:var(--green);}
+  .input-row input::placeholder{color:var(--text3);}
+  .btn{padding:11px 18px;background:var(--green);color:white;border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer;transition:background 0.2s,transform 0.1s;white-space:nowrap;}
+  .btn:hover{background:var(--green-dark);}
+  .btn:active{transform:scale(0.97);}
+  .btn:disabled{background:var(--gray2);color:var(--text3);cursor:not-allowed;transform:none;}
+  .btn-outline{background:transparent;border:1.5px solid var(--green);color:var(--green);}
+  .btn-outline:hover{background:var(--green-light);}
+
+  .tag-row{display:flex;flex-wrap:wrap;gap:8px;}
+  .tag{padding:6px 12px;border-radius:20px;font-size:13px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:5px;transition:all 0.15s;}
+  .tag.allergy{background:#FAECE7;color:#993C1D;border:1px solid #F0997B;}
+  .tag.allergy:hover{background:#F5C4B3;}
+  .tag.add-tag{background:var(--gray);color:var(--text2);border:1px solid var(--gray2);}
+  .tag.add-tag:hover{border-color:var(--green);color:var(--green);}
+  .tag .remove{font-size:15px;line-height:1;opacity:0.6;}
+
+  .allergy-add{display:none;gap:8px;}
+  .allergy-add.visible{display:flex;}
+  .allergy-add input{flex:1;padding:8px 12px;border:1px solid var(--gray2);border-radius:20px;font-size:13px;outline:none;}
+  .allergy-add input:focus{border-color:var(--green);}
+
+  .result-card{border-radius:var(--radius);padding:16px;border:1.5px solid;}
+  .result-card.danger{background:var(--red-light);border-color:#F09595;}
+  .result-card.safe{background:var(--green-light);border-color:#97C459;}
+  .result-card.caution{background:var(--amber-light);border-color:#FAC775;}
+  .result-card.normal{background:var(--gray);border-color:var(--gray2);}
+  .verdict-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:600;margin-bottom:8px;}
+  .verdict-badge.danger{background:#F7C1C1;color:#501313;}
+  .verdict-badge.safe{background:#C0DD97;color:#173404;}
+  .verdict-badge.caution{background:#FAC775;color:#412402;}
+  .verdict-badge.normal{background:var(--gray2);color:var(--text2);}
+  .verdict-title{font-size:16px;font-weight:700;margin-bottom:6px;}
+  .result-card.danger .verdict-title{color:var(--red-dark);}
+  .result-card.safe .verdict-title{color:var(--green-dark);}
+  .result-card.caution .verdict-title{color:var(--amber-dark);}
+  .result-card.normal .verdict-title{color:var(--text);}
+  .verdict-desc{font-size:14px;line-height:1.6;}
+  .result-card.danger .verdict-desc{color:#791F1F;}
+  .result-card.safe .verdict-desc{color:#27500A;}
+  .result-card.caution .verdict-desc{color:#633806;}
+  .result-card.normal .verdict-desc{color:var(--text2);}
+
+  .nutrient-list{background:var(--gray);border-radius:var(--radius);padding:14px;}
+  .nutrient-item{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--gray2);}
+  .nutrient-item:last-child{border-bottom:none;}
+  .nutrient-name{font-size:13px;color:var(--text2);width:80px;flex-shrink:0;}
+  .nutrient-bar-bg{flex:1;background:var(--gray2);border-radius:4px;height:7px;overflow:hidden;}
+  .nutrient-bar{height:7px;border-radius:4px;transition:width 0.8s ease;}
+  .nutrient-val{font-size:12px;color:var(--text);font-weight:500;width:60px;text-align:right;flex-shrink:0;}
+
+  .profile-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+  .profile-field{background:var(--gray);border-radius:var(--radius-sm);padding:12px;}
+  .profile-field label{font-size:11px;color:var(--text3);display:block;margin-bottom:4px;font-weight:500;}
+  .profile-field input{width:100%;border:none;background:transparent;font-size:18px;font-weight:600;color:var(--text);outline:none;}
+  .profile-field .unit{font-size:11px;color:var(--text3);margin-top:2px;}
+
+  .bmi-section{background:var(--gray);border-radius:var(--radius);padding:14px;}
+  .bmi-score{font-size:28px;font-weight:700;color:var(--text);}
+  .bmi-label-pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;margin-left:8px;}
+  .bmi-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:10px;}
+  .bmi-bar div{flex:1;}
+  .bmi-marker-row{display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-top:4px;}
+  .bmi-pointer{position:relative;height:14px;margin-top:2px;}
+  .bmi-pointer-dot{width:10px;height:10px;border-radius:50%;background:var(--text);position:absolute;top:2px;transform:translateX(-50%);transition:left 0.6s ease;}
+
+  .goal-item{display:flex;align-items:center;justify-content:space-between;background:var(--gray);border-radius:var(--radius-sm);padding:12px 14px;}
+  .goal-left{display:flex;align-items:center;gap:10px;}
+  .goal-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;}
+  .goal-name{font-size:14px;color:var(--text);font-weight:500;}
+  .goal-sub{font-size:12px;color:var(--text3);}
+  .goal-pill{font-size:12px;font-weight:600;padding:4px 10px;border-radius:20px;}
+
+  .history-item{display:flex;align-items:center;gap:12px;background:var(--white);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;cursor:pointer;transition:background 0.15s;}
+  .history-item:hover{background:var(--gray);}
+  .history-thumb{width:44px;height:44px;border-radius:8px;background:var(--gray);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;overflow:hidden;}
+  .history-thumb img{width:100%;height:100%;object-fit:cover;}
+  .history-name{font-size:14px;font-weight:500;color:var(--text);}
+  .history-time{font-size:12px;color:var(--text3);margin-top:2px;}
+  .history-badge{margin-left:auto;font-size:11px;font-weight:600;padding:4px 9px;border-radius:20px;flex-shrink:0;}
+  .badge-safe{background:var(--green-light);color:var(--green-dark);}
+  .badge-danger{background:var(--red-light);color:var(--red-dark);}
+  .badge-caution{background:var(--amber-light);color:var(--amber-dark);}
+  .badge-normal{background:var(--gray2);color:var(--text2);}
+
+  .loading{display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:40px 20px;}
+  .loading.visible{display:flex;}
+  .spinner{width:40px;height:40px;border:3px solid var(--gray2);border-top-color:var(--green);border-radius:50%;animation:spin 0.8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .loading-text{font-size:15px;color:var(--text2);text-align:center;}
+  .loading-sub{font-size:13px;color:var(--text3);text-align:center;}
+
+  .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:420px;background:var(--white);border-top:1px solid var(--border);display:flex;z-index:10;}
+  @media(max-width:440px){.bottom-nav{max-width:100%;left:0;transform:none;}}
+  .nav-btn{flex:1;padding:10px 0 12px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;transition:color 0.2s;}
+  .nav-btn svg{width:22px;height:22px;color:var(--text3);transition:color 0.2s;}
+  .nav-btn span{font-size:10px;color:var(--text3);font-weight:500;transition:color 0.2s;}
+  .nav-btn.active svg,.nav-btn.active span{color:var(--green);}
+
+  .empty-state{text-align:center;padding:40px 20px;color:var(--text3);}
+  .empty-state svg{width:48px;height:48px;margin-bottom:12px;opacity:0.4;}
+  .empty-state p{font-size:15px;font-weight:500;color:var(--text2);}
+  .empty-state span{font-size:13px;}
+  .error-card{background:var(--red-light);border:1px solid #F09595;border-radius:var(--radius-sm);padding:14px;font-size:14px;color:var(--red-dark);}
+  .divider{text-align:center;font-size:12px;color:var(--text3);display:flex;align-items:center;gap:10px;}
+  .divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--gray2);}
+  textarea{width:100%;padding:11px 14px;border:1px solid var(--gray2);border-radius:var(--radius-sm);font-size:14px;color:var(--text);background:var(--white);outline:none;resize:none;font-family:inherit;line-height:1.5;transition:border-color 0.2s;}
+  textarea:focus{border-color:var(--green);}
+  textarea::placeholder{color:var(--text3);}
+  .full-btn{width:100%;padding:14px;font-size:15px;border-radius:var(--radius-sm);}
+
+  /* About / Founder */
+  .founder-hero{background:linear-gradient(145deg,#0F6E56 0%,#1D9E75 60%,#5DCAA5 100%);border-radius:var(--radius);padding:28px 20px 24px;text-align:center;position:relative;overflow:hidden;}
+  .founder-hero::before{content:'';position:absolute;top:-30px;right:-30px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,0.07);}
+  .founder-hero::after{content:'';position:absolute;bottom:-20px;left:-20px;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,0.05);}
+  .founder-photo-wrap{position:relative;z-index:1;margin:0 auto 14px;width:90px;height:90px;}
+  .founder-photo{width:90px;height:90px;border-radius:50%;border:3px solid rgba(255,255,255,0.6);overflow:hidden;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;}
+  .founder-photo svg{width:90px;height:90px;}
+  .founder-verified{position:absolute;bottom:2px;right:2px;width:24px;height:24px;background:var(--blue);border-radius:50%;border:2px solid white;display:flex;align-items:center;justify-content:center;}
+  .founder-verified svg{width:12px;height:12px;fill:white;}
+  .founder-name{font-size:20px;font-weight:800;color:white;letter-spacing:-0.3px;position:relative;z-index:1;}
+  .founder-role{font-size:13px;color:rgba(255,255,255,0.85);margin-top:4px;position:relative;z-index:1;}
+  .founder-badge{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.3);border-radius:20px;padding:5px 14px;font-size:12px;color:white;font-weight:500;margin-top:12px;position:relative;z-index:1;}
+  .about-card{background:var(--gray);border-radius:var(--radius);overflow:hidden;}
+  .about-card-header{padding:14px 16px 10px;border-bottom:1px solid var(--gray2);}
+  .about-card-header-title{font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;}
+  .edu-item{display:flex;gap:14px;padding:14px 16px;border-bottom:1px solid var(--gray2);}
+  .edu-item:last-child{border-bottom:none;}
+  .edu-dot{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px;}
+  .edu-title{font-size:14px;font-weight:600;color:var(--text);}
+  .edu-sub{font-size:12px;color:var(--text2);margin-top:2px;}
+  .edu-year{font-size:11px;color:var(--text3);margin-top:3px;}
+  .about-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .about-stat{background:var(--gray);border-radius:var(--radius-sm);padding:14px;text-align:center;}
+  .about-stat-num{font-size:22px;font-weight:700;color:var(--green);}
+  .about-stat-label{font-size:12px;color:var(--text3);margin-top:2px;}
+  .app-info-row{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--gray2);}
+  .app-info-row:last-child{border-bottom:none;}
+  .app-info-label{font-size:13px;color:var(--text3);}
+  .app-info-val{font-size:13px;font-weight:600;color:var(--text);}
+  /* Offline Banner */
+  #offline-banner{
+    position:fixed;top:0;left:0;right:0;z-index:9999;
+    background:linear-gradient(135deg,#C0392B,#E74C3C);
+    color:white;padding:12px 20px;
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    font-size:14px;font-weight:600;text-align:center;
+    box-shadow:0 4px 20px rgba(0,0,0,0.3);
+    animation:slideDown 0.3s ease;
+  }
+  #offline-banner.hidden{display:none;}
+  @keyframes slideDown{from{transform:translateY(-100%);opacity:0;}to{transform:translateY(0);opacity:1;}}
+  #offline-banner svg{width:20px;height:20px;flex-shrink:0;}
+  #offline-banner .offline-retry{
+    background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.4);
+    color:white;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:700;
+    cursor:pointer;margin-left:8px;white-space:nowrap;transition:background 0.2s;
+  }
+  #offline-banner .offline-retry:hover{background:rgba(255,255,255,0.35);}
+  /* Push content down when banner visible */
+  body.is-offline .app{padding-top:50px;}
+  body.is-offline .auth-gate{padding-top:50px;}
+  body.is-offline .lang-splash{padding-top:50px;}
+
+  /* Settings Screen */
+  .settings-card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;box-shadow:0 1px 6px rgba(0,0,0,0.05);}
+  .settings-card-header{display:flex;align-items:center;gap:12px;}
+  .settings-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .settings-card-title{font-size:15px;font-weight:600;color:var(--text);}
+  .settings-card-sub{font-size:12px;color:var(--text3);margin-top:2px;}
+  .settings-lang-btn{margin-left:auto;padding:8px 14px;font-size:13px;display:flex;align-items:center;gap:6px;flex-shrink:0;}
+  .settings-lang-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;}
+  .settings-lang-item{padding:9px 12px;background:var(--gray);border:1.5px solid transparent;border-radius:10px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all 0.15s;color:var(--text2);font-weight:500;}
+  .settings-lang-item:hover{border-color:var(--green);background:var(--green-light);color:var(--green-dark);}
+  .settings-lang-item.active{border-color:var(--green);background:var(--green-light);color:var(--green-dark);font-weight:600;}
+  .settings-lang-item .flag{font-size:16px;}
+  .settings-lang-item .lname{flex:1;}
+  .settings-lang-item .lnative{font-size:11px;opacity:0.65;}
+  @media(min-width:769px){.settings-lang-list{grid-template-columns:repeat(3,1fr);}}
+  .copyright-logo{width:48px;height:48px;background:var(--green);border-radius:12px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;}
+  .copyright-logo svg{width:28px;height:28px;fill:white;}
+  .copyright-name{font-size:16px;font-weight:700;color:var(--text);}
+  .copyright-line{font-size:12px;color:var(--text3);margin-top:4px;line-height:1.6;}
+  .copyright-year{display:inline-block;margin-top:10px;background:var(--green-light);color:var(--green-dark);font-size:12px;font-weight:600;padding:4px 14px;border-radius:20px;}
+
+  /* removed duplicate 440 rule */
+
+  /* ── BEAUTIFUL ENHANCEMENTS ── */
+  /* Gradient header */
+  .header {
+    background: linear-gradient(135deg, #fff 0%, #f8fffe 100%);
+    border-bottom: 1px solid rgba(29,158,117,0.12);
+  }
+  /* Glowing logo icon */
+  .logo-icon {
+    background: linear-gradient(135deg, #1D9E75, #0F6E56);
+    box-shadow: 0 4px 12px rgba(29,158,117,0.35);
+  }
+  /* Enhanced scan area */
+  .scan-area {
+    background: linear-gradient(145deg, #F8FBF9, #EAF3DE);
+    border: 2px dashed rgba(29,158,117,0.35);
+    box-shadow: inset 0 2px 8px rgba(29,158,117,0.05);
+    transition: all 0.25s ease;
+  }
+  .scan-area:hover {
+    border-color: var(--green);
+    background: linear-gradient(145deg, #EAF3DE, #d4edda);
+    box-shadow: 0 4px 20px rgba(29,158,117,0.15);
+    transform: translateY(-1px);
+  }
+  /* Glowing analyze button */
+  .btn.full-btn#analyze-btn {
+    background: linear-gradient(135deg, #1D9E75, #0F6E56);
+    box-shadow: 0 4px 16px rgba(29,158,117,0.4);
+    font-size: 14px;
+    letter-spacing: 0.02em;
+    transition: all 0.25s ease;
+  }
+  .btn.full-btn#analyze-btn:hover {
+    box-shadow: 0 6px 24px rgba(29,158,117,0.5);
+    transform: translateY(-1px);
+  }
+  .btn.full-btn#analyze-btn:active { transform: translateY(0); }
+  /* Better result cards with subtle shadow */
+  .result-card {
+    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+  }
+  /* Enhanced loading spinner */
+  .spinner {
+    border-width: 3px;
+    border-top-color: var(--green);
+    box-shadow: 0 0 12px rgba(29,158,117,0.2);
+  }
+  /* Smoother tab underline */
+  .tab {
+    transition: all 0.2s ease;
+    position: relative;
+  }
+  /* Better profile field */
+  .profile-field {
+    background: linear-gradient(145deg, #f9f9f7, #f0f0ec);
+    border: 1px solid var(--gray2);
+    transition: border-color 0.2s;
+  }
+  .profile-field:focus-within {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(29,158,117,0.08);
+  }
+  /* Better history items */
+  .history-item {
+    box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    transition: all 0.2s ease;
+  }
+  .history-item:hover {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    transform: translateY(-1px);
+  }
+  /* Enhanced lang pill */
+  .lang-pill {
+    background: linear-gradient(135deg, #EAF3DE, #d4edda);
+    box-shadow: 0 2px 8px rgba(29,158,117,0.2);
+    transition: all 0.2s ease;
+  }
+  .lang-pill:hover {
+    box-shadow: 0 4px 12px rgba(29,158,117,0.3);
+    transform: translateY(-1px);
+  }
+  /* Enhanced nav button */
+  .nav-btn.active {
+    position: relative;
+  }
+  .nav-btn.active::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 32px;
+    height: 2px;
+    background: var(--green);
+    border-radius: 0 0 2px 2px;
+  }
+  /* Tag enhancements */
+  .tag.allergy {
+    box-shadow: 0 1px 4px rgba(153,60,29,0.1);
+  }
+  /* About section polished */
+  .about-stat {
+    background: linear-gradient(145deg, #f9f9f7, #f0f0ec);
+    border: 1px solid var(--gray2);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  }
+  /* ── DESKTOP AUTH ENHANCEMENTS ── */
+  @media(min-width:600px){
+    .wl-hero{min-height:320px;padding:48px 40px 36px;}
+    .wl-phone{width:200px;height:340px;}
+    .wl-title{font-size:34px;}
+    .wl-sub{font-size:15px;}
+  }
+  /* ── DESKTOP CONTENT ENHANCEMENTS ── */
+  @media(min-width:769px){
+    .scan-area{min-height:220px;}
+    .history-item{transition:all 0.2s ease;}
+    /* About page wider stat grid */
+    .about-stat-grid{grid-template-columns:repeat(4,1fr)!important;}
+    /* Profile desktop layout */
+    #screen-profile .profile-grid{grid-template-columns:repeat(3,1fr)!important;}
+    /* Bigger section headers */
+    .section-label{font-size:12px;}
+  }
+
+  /* Auth gate responsive */
+  .auth-gate{position:fixed;inset:0;background:var(--white);z-index:900;display:flex;flex-direction:column;overflow-y:auto;}
+  .auth-gate.hidden{display:none!important;}
+  @media(min-width:600px){
+    .auth-gate{align-items:center;justify-content:center;background:linear-gradient(160deg,#0F6E56 0%,#1D9E75 50%,#5DCAA5 100%);}
+    .wl-screen{width:100%;max-width:480px;background:var(--white);border-radius:24px;box-shadow:0 12px 60px rgba(0,0,0,0.25);overflow:hidden;}
+    .auth-form{width:100%;max-width:480px;background:var(--white);border-radius:24px;box-shadow:0 12px 60px rgba(0,0,0,0.25);overflow:hidden;}
+    .af-top{padding:36px 36px 0;}
+    .af-body{padding:0 36px 36px;}
+    .wl-bottom{padding:24px 36px 36px;}
+  }
+
+  /* ── Install Banner ── */
+  #install-banner{
+    position:fixed;bottom:70px;left:50%;transform:translateX(-50%);
+    width:calc(100% - 32px);max-width:388px;
+    background:linear-gradient(135deg,#0F6E56,#1D9E75);
+    border-radius:16px;padding:14px 16px;
+    display:flex;align-items:center;gap:12px;
+    box-shadow:0 8px 32px rgba(0,0,0,0.22);
+    z-index:500;animation:slideUp 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  #install-banner.hidden{display:none;}
+  @keyframes slideUp{from{transform:translateX(-50%) translateY(100px);opacity:0;}to{transform:translateX(-50%) translateY(0);opacity:1;}}
+  .install-icon{width:42px;height:42px;background:rgba(255,255,255,0.2);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:22px;}
+  .install-text{flex:1;}
+  .install-text strong{display:block;font-size:13px;color:white;font-weight:700;}
+  .install-text span{font-size:11px;color:rgba(255,255,255,0.8);}
+  .install-btn{padding:8px 14px;background:white;color:#0F6E56;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}
+  .install-close{width:24px;height:24px;background:rgba(255,255,255,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:white;font-size:16px;line-height:1;flex-shrink:0;}
+
+  /* iOS install hint */
+  #ios-hint{
+    position:fixed;bottom:70px;left:50%;transform:translateX(-50%);
+    width:calc(100% - 32px);max-width:388px;
+    background:#1C1C1E;color:white;
+    border-radius:16px;padding:16px;
+    box-shadow:0 8px 32px rgba(0,0,0,0.35);
+    z-index:500;animation:slideUp 0.4s ease;display:none;
+  }
+  #ios-hint.show{display:block;}
+  #ios-hint p{font-size:13px;line-height:1.7;color:rgba(255,255,255,0.9);}
+  #ios-hint strong{color:white;}
+  #ios-hint .ios-close{float:right;background:rgba(255,255,255,0.15);border:none;color:white;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;margin-top:-2px;}
+
+  /* ── AUTH GATE ── */
+
+  /* Welcome screen */
+  .wl-screen{display:flex;flex-direction:column;height:100%;}
+  .wl-screen.hidden{display:none;}
+  .wl-hero{flex:1;background:linear-gradient(160deg,#0A5540 0%,#1D9E75 55%,#5DCAA5 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 28px 32px;position:relative;overflow:hidden;}
+  .wl-hero::before{content:'';position:absolute;top:-50px;right:-50px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,0.07);}
+  .wl-hero::after{content:'';position:absolute;bottom:-30px;left:-30px;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,0.05);}
+  /* phone mockup */
+  .wl-phone{position:relative;z-index:1;width:180px;height:320px;background:rgba(255,255,255,0.12);border-radius:28px;border:2px solid rgba(255,255,255,0.3);overflow:hidden;margin-bottom:28px;box-shadow:0 20px 60px rgba(0,0,0,0.25);}
+  .wl-phone-bar{height:36px;background:rgba(255,255,255,0.15);display:flex;align-items:center;padding:0 12px;gap:6px;border-bottom:1px solid rgba(255,255,255,0.1);}
+  .wl-phone-dot{width:8px;height:8px;background:rgba(255,255,255,0.4);border-radius:50%;}
+  .wl-phone-logo{font-size:11px;font-weight:700;color:rgba(255,255,255,0.9);margin-left:4px;}
+  .wl-phone-body{padding:12px 10px;display:flex;flex-direction:column;gap:8px;}
+  .wl-mock-scan{height:90px;background:rgba(255,255,255,0.1);border-radius:10px;border:1.5px dashed rgba(255,255,255,0.3);display:flex;align-items:center;justify-content:center;font-size:28px;}
+  .wl-mock-card{background:rgba(255,255,255,0.15);border-radius:8px;padding:8px 10px;}
+  .wl-mock-badge{display:inline-block;background:rgba(144,238,144,0.4);border-radius:20px;font-size:9px;color:white;padding:2px 7px;margin-bottom:4px;font-weight:600;}
+  .wl-mock-title{font-size:11px;font-weight:700;color:white;margin-bottom:2px;}
+  .wl-mock-bar-row{display:flex;flex-direction:column;gap:3px;margin-top:4px;}
+  .wl-mock-bar-bg{height:4px;background:rgba(255,255,255,0.15);border-radius:2px;overflow:hidden;}
+  .wl-mock-bar-fill{height:4px;border-radius:2px;}
+  .wl-mock-tip{background:rgba(100,180,255,0.25);border-radius:6px;padding:5px 7px;font-size:9px;color:rgba(255,255,255,0.9);line-height:1.4;}
+  .wl-title{font-size:28px;font-weight:900;color:white;letter-spacing:-0.6px;position:relative;z-index:1;text-align:center;}
+  .wl-sub{font-size:14px;color:rgba(255,255,255,0.8);margin-top:8px;text-align:center;line-height:1.6;position:relative;z-index:1;}
+  .wl-bottom{padding:28px 24px 40px;background:#fff;}
+  .wl-btn-row{display:flex;gap:10px;}
+  .wl-btn-signup{flex:1;padding:15px;background:var(--green);color:white;border:none;border-radius:14px;font-size:15px;font-weight:700;cursor:pointer;transition:background .2s;letter-spacing:-.2px;}
+  .wl-btn-signup:hover{background:var(--green-dark);}
+  .wl-btn-login{flex:1;padding:15px;background:var(--gray);color:var(--text);border:1.5px solid var(--gray2);border-radius:14px;font-size:15px;font-weight:600;cursor:pointer;transition:all .2s;}
+  .wl-btn-login:hover{border-color:var(--green);color:var(--green);}
+  .wl-note{text-align:center;font-size:12px;color:var(--text3);margin-top:14px;line-height:1.6;}
+
+  /* Register / Login shared */
+  .auth-form{display:flex;flex-direction:column;height:100%;overflow-y:auto;}
+  .auth-form.hidden{display:none;}
+  .af-top{padding:52px 24px 0;}
+  .af-back{width:38px;height:38px;background:var(--gray);border:none;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;margin-bottom:24px;}
+  .af-back svg{width:18px;height:18px;stroke:var(--text);fill:none;}
+  .af-logo{display:flex;align-items:center;gap:9px;margin-bottom:24px;}
+  .af-logo-icon{width:40px;height:40px;background:var(--green);border-radius:12px;display:flex;align-items:center;justify-content:center;}
+  .af-logo-icon svg{width:22px;height:22px;fill:white;}
+  .af-logo-name{font-size:17px;font-weight:700;color:var(--text);}
+  .af-title{font-size:24px;font-weight:800;color:var(--text);letter-spacing:-.5px;margin-bottom:6px;}
+  .af-sub{font-size:14px;color:var(--text3);margin-bottom:26px;line-height:1.5;}
+  .af-body{padding:0 24px 40px;display:flex;flex-direction:column;}
+  .af-label{font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px;display:block;}
+  .af-input{width:100%;padding:13px 15px;border:1.5px solid var(--gray2);border-radius:12px;font-size:15px;color:var(--text);outline:none;transition:border-color .2s;margin-bottom:4px;font-family:inherit;background:#fff;}
+  .af-input:focus{border-color:var(--green);}
+  .af-input::placeholder{color:var(--text3);}
+  .af-err{font-size:12px;color:var(--red);margin-bottom:10px;display:none;}
+  .af-err.show{display:block;}
+  .af-success{background:var(--green-light);border:1.5px solid var(--green);border-radius:12px;padding:11px 14px;font-size:14px;color:var(--green-dark);margin-bottom:14px;display:none;}
+  .af-success.show{display:block;}
+  .af-submit{width:100%;padding:15px;background:var(--green);color:#fff;border:none;border-radius:14px;font-size:15px;font-weight:700;cursor:pointer;margin-top:8px;transition:background .2s;}
+  .af-submit:hover{background:var(--green-dark);}
+  .af-switch{text-align:center;font-size:14px;color:var(--text3);margin-top:18px;}
+  .af-switch a{color:var(--green);font-weight:600;cursor:pointer;}
+</style>
+</head>
+<body>
+
+<!-- ════════════════ AUTH GATE ════════════════ -->
+<div class="auth-gate" id="auth-gate">
+
+  <!-- WELCOME -->
+  <div class="wl-screen" id="wl-screen">
+    <div class="wl-hero">
+      <!-- Phone mockup showing the app in use -->
+      <div class="wl-phone">
+        <div class="wl-phone-bar">
+          <div class="wl-phone-dot"></div>
+          <div class="wl-phone-dot"></div>
+          <div class="wl-phone-logo">NutriScan</div>
+        </div>
+        <div class="wl-phone-body">
+          <div class="wl-mock-scan">🍎</div>
+          <div class="wl-mock-card">
+            <div class="wl-mock-badge">✅ SAFE</div>
+            <div class="wl-mock-title">Fresh Apple</div>
+            <div class="wl-mock-bar-row">
+              <div class="wl-mock-bar-bg"><div class="wl-mock-bar-fill" style="width:55%;background:#1D9E75;"></div></div>
+              <div class="wl-mock-bar-bg"><div class="wl-mock-bar-fill" style="width:30%;background:#378ADD;"></div></div>
+              <div class="wl-mock-bar-bg"><div class="wl-mock-bar-fill" style="width:70%;background:#EF9F27;"></div></div>
+            </div>
+          </div>
+          <div class="wl-mock-tip">💡 Great low-calorie snack. Rich in fiber and vitamin C.</div>
+        </div>
+      </div>
+      <div class="wl-title">NutriScan</div>
+      <div class="wl-sub">AI food safety analysis.<br/>Know what you're eating — instantly.</div>
+    </div>
+    <div class="wl-bottom">
+      <div class="wl-btn-row">
+        <button class="wl-btn-signup" onclick="showRegister()">Create account</button>
+        <button class="wl-btn-login" onclick="showLogin()">Sign in</button>
+      </div>
+      <div class="wl-note">You must register or sign in to use NutriScan.</div>
+    </div>
+  </div>
+
+  <!-- REGISTER -->
+  <div class="auth-form hidden" id="register-form" data-auth="register">
+    <div class="af-top">
+      <button class="af-back" onclick="backToWelcome()">
+        <svg viewBox="0 0 24 24" stroke-width="2"><path d="M19 12H5m7-7-7 7 7 7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="af-logo">
+        <div class="af-logo-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5v-5l-2 2-1.41-1.41L12 7.67l4.41 4.42L15 13.5l-2-2v5h-2z"/></svg></div>
+        <span class="af-logo-name">NutriScan</span>
+      </div>
+      <div class="af-title" id="af-title-register">Create account</div>
+      <div class="af-sub" id="af-sub-register">Register to start scanning food safely with AI.</div>
+    </div>
+    <div class="af-body">
+      <div class="af-success" id="reg-success">✓ Account created! Signing you in…</div>
+      <label class="af-label">Full name</label>
+      <input class="af-input" id="reg-name" type="text" placeholder="e.g. Abdullahi Mohamed"/>
+      <div class="af-err" id="err-reg-name">Please enter your name.</div>
+      <label class="af-label">Email address</label>
+      <input class="af-input" id="reg-email" type="email" placeholder="your@email.com"/>
+      <div class="af-err" id="err-reg-email">Please enter a valid email.</div>
+      <label class="af-label">Password</label>
+      <input class="af-input" id="reg-pass" type="password" placeholder="At least 6 characters"/>
+      <div class="af-err" id="err-reg-pass">Password must be at least 6 characters.</div>
+      <label class="af-label">Confirm password</label>
+      <input class="af-input" id="reg-pass2" type="password" placeholder="Repeat password"/>
+      <div class="af-err" id="err-reg-pass2">Passwords do not match.</div>
+      <button class="af-submit" onclick="doRegister()">Create account</button>
+      <div class="af-switch">Already have an account? <a onclick="showLogin()">Sign in</a></div>
+    </div>
+  </div>
+
+  <!-- LOGIN -->
+  <div class="auth-form hidden" id="login-form" data-auth="login">
+    <div class="af-top">
+      <button class="af-back" onclick="backToWelcome()">
+        <svg viewBox="0 0 24 24" stroke-width="2"><path d="M19 12H5m7-7-7 7 7 7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="af-logo">
+        <div class="af-logo-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5v-5l-2 2-1.41-1.41L12 7.67l4.41 4.42L15 13.5l-2-2v5h-2z"/></svg></div>
+        <span class="af-logo-name">NutriScan</span>
+      </div>
+      <div class="af-title" id="af-title-login">Welcome back</div>
+      <div class="af-sub" id="af-sub-login">Sign in to your NutriScan account.</div>
+    </div>
+    <div class="af-body">
+      <div class="af-err show" id="err-login-wrong" style="display:none;background:var(--red-light);padding:10px 12px;border-radius:10px;margin-bottom:12px;">Incorrect email or password.</div>
+      <label class="af-label">Email address</label>
+      <input class="af-input" id="li-email" type="email" placeholder="your@email.com"/>
+      <div class="af-err" id="err-li-email">Please enter your email.</div>
+      <label class="af-label">Password</label>
+      <input class="af-input" id="li-pass" type="password" placeholder="Your password"/>
+      <div class="af-err" id="err-li-pass">Please enter your password.</div>
+      <button class="af-submit" onclick="doLogin()">Sign in</button>
+      <div class="af-switch">No account yet? <a onclick="showRegister()">Create one</a></div>
+    </div>
+  </div>
+
+</div>
+<!-- ════════════════ END AUTH GATE ════════════════ -->
+
+
+<div class="lang-splash" id="lang-splash">
+  <div class="lang-logo">
+    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5v-5l-2 2-1.41-1.41L12 7.67l4.41 4.42L15 13.5l-2-2v5h-2z"/></svg>
+  </div>
+  <div class="lang-title">NutriScan</div>
+  <div class="lang-sub">Your personal AI food safety guard<br/>Choose your language to continue</div>
+  <div class="lang-prompt">🌍 Select language</div>
+  <div class="lang-grid" id="lang-grid"></div>
+</div>
+
+<div class="app" id="app">
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5v-5l-2 2-1.41-1.41L12 7.67l4.41 4.42L15 13.5l-2-2v5h-2z"/></svg></div>
+      <div>
+        <div class="logo-text">NutriScan</div>
+        <div class="logo-sub" id="lbl-tagline">AI food safety analysis</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="lang-pill" onclick="document.getElementById('lang-splash').classList.remove('hidden')" id="lang-pill-btn">🌍 EN</div>
+      <button id="header-signout-btn" class="header-signout-btn" onclick="doSignOut()" style="display:none;align-items:center;gap:6px;padding:6px 12px;background:var(--red-light);color:var(--red-dark);border:1px solid #F09595;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4m7 14 5-5-5-5m5 5H9"/></svg>
+        Sign out
+      </button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('scan')" id="tab-scan">Scan</div>
+    <div class="tab" onclick="switchTab('history')" id="tab-history">History</div>
+    <div class="tab" onclick="switchTab('profile')" id="tab-profile">Profile</div>
+    <div class="tab" onclick="switchTab('settings')" id="tab-settings">Settings</div>
+    <div class="tab" onclick="switchTab('about')" id="tab-about">About</div>
+  </div>
+
+  <!-- DESKTOP SIDE NAV -->
+  <nav class="side-nav" id="side-nav">
+    <div class="side-nav-btn active" id="snav-scan" onclick="switchNav('scan')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><polyline points="8,9 8,3 16,3 16,9"/><line x1="3" y1="9" x2="21" y2="9"/><polyline points="8,15 8,21 16,21 16,15"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+      <span id="snav-lbl-scan">Scan</span>
+    </div>
+    <div class="side-nav-btn" id="snav-history" onclick="switchNav('history')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>
+      <span id="snav-lbl-history">History</span>
+    </div>
+    <div class="side-nav-btn" id="snav-profile" onclick="switchNav('profile')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span id="snav-lbl-profile">Profile</span>
+    </div>
+    <div class="side-nav-btn" id="snav-settings" onclick="switchNav('settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      <span id="snav-lbl-settings">Settings</span>
+    </div>
+    <div class="side-nav-btn" id="snav-about" onclick="switchNav('about')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span id="snav-lbl-about">About</span>
+    </div>
+    <div class="side-nav-sep"></div>
+    <div class="side-nav-signout" onclick="doSignOut()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4m7 14 5-5-5-5m5 5H9"/></svg>
+      Sign out
+    </div>
+  </nav>
+
+  <div class="app-main">
+
+  <!-- SCAN -->
+  <div class="screen active" id="screen-scan">
+    <div class="desktop-two-col-scan">
+      <div class="scan-col-left">
+    <div class="section-label" id="lbl-capture">Capture or describe food</div>
+    <div class="scan-area" id="scan-area" onclick="document.getElementById('file-input').click()">
+      <div class="scan-placeholder" id="scan-placeholder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <p id="lbl-photo-title">Take or upload a photo</p>
+        <span id="lbl-photo-sub">Food, drink, medicine, supplement</span>
+      </div>
+    </div>
+    <input type="file" id="file-input" accept="image/*" capture="environment" onchange="handleImageUpload(event)"/>
+    <div class="divider" id="lbl-or">or describe it</div>
+    <textarea id="food-text" rows="2"></textarea>
+    <div class="section-label" id="lbl-allergies-title">My allergies &amp; conditions</div>
+    <div class="tag-row" id="allergy-tags"></div>
+    <div class="allergy-add" id="allergy-add-row">
+      <input type="text" id="allergy-input" onkeydown="if(event.key==='Enter')addAllergy()"/>
+      <button class="btn" onclick="addAllergy()" id="btn-add-label">Add</button>
+    </div>
+    <button class="btn full-btn" id="analyze-btn" onclick="runAnalysis()">Analyze food safety →</button>
+    <div id="profile-summary-bar" style="font-size:12px;color:var(--text3);text-align:center;padding:4px 0;"></div>
+      </div><!-- /scan-col-left -->
+      <div class="scan-col-right">
+    <div class="loading" id="scan-loading">
+      <div class="spinner"></div>
+      <div class="loading-text" id="lbl-analyzing">Analyzing with AI...</div>
+      <div class="loading-sub" id="lbl-analyzing-sub">Checking ingredients, allergens,<br/>and nutritional profile</div>
+    </div>
+    <div id="scan-result" style="display:none;flex-direction:column;gap:14px;"></div>
+      </div><!-- /scan-col-right -->
+    </div><!-- /desktop-two-col-scan -->
+  </div>
+
+  <!-- HISTORY -->
+  <div class="screen" id="screen-history">
+    <div class="section-label" id="lbl-recent">Recent scans</div>
+    <div id="history-list"></div>
+  </div>
+
+  <!-- PROFILE -->
+  <div class="screen" id="screen-profile">
+    <div class="section-label" id="lbl-personal-stats">Personal stats</div>
+    <div class="profile-grid">
+      <div class="profile-field"><label id="lbl-age">Age</label><input type="number" id="p-age" placeholder="25" min="1" max="120" oninput="updateBMI()"/><div class="unit" id="lbl-years">years</div></div>
+      <div class="profile-field"><label id="lbl-weight">Weight</label><input type="number" id="p-weight" placeholder="70" min="1" max="300" oninput="updateBMI()"/><div class="unit">kg</div></div>
+      <div class="profile-field"><label id="lbl-height">Height</label><input type="number" id="p-height" placeholder="170" min="50" max="250" oninput="updateBMI()"/><div class="unit">cm</div></div>
+    </div>
+    <div class="bmi-section" id="bmi-section" style="display:none">
+      <div style="font-size:12px;color:var(--text3);margin-bottom:4px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;" id="lbl-bmi">Body Mass Index</div>
+      <div style="display:flex;align-items:baseline;">
+        <span class="bmi-score" id="bmi-score">--</span>
+        <span class="bmi-label-pill" id="bmi-pill">--</span>
+      </div>
+      <div class="bmi-bar" style="margin-top:12px;">
+        <div style="background:#85B7EB;border-radius:4px 0 0 4px;"></div>
+        <div style="background:#97C459;flex:1.5;"></div>
+        <div style="background:#FAC775;"></div>
+        <div style="background:#E24B4A;border-radius:0 4px 4px 0;"></div>
+      </div>
+      <div class="bmi-pointer" id="bmi-pointer"><div class="bmi-pointer-dot" id="bmi-dot" style="left:50%;"></div></div>
+      <div class="bmi-marker-row"><span id="lbl-under">Underweight</span><span id="lbl-normal">Normal</span><span id="lbl-over">Overweight</span><span id="lbl-obese">Obese</span></div>
+      <div style="font-size:13px;color:var(--text2);margin-top:10px;" id="bmi-advice"></div>
+    </div>
+    <div class="section-label" id="lbl-gender">Gender</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-outline" id="btn-male" onclick="setGender('male')" style="flex:1;padding:10px;" data-i18n="male">Male</button>
+      <button class="btn btn-outline" id="btn-female" onclick="setGender('female')" style="flex:1;padding:10px;" data-i18n="female">Female</button>
+    </div>
+    <div class="section-label">Blood Type</div>
+    <div style="background:var(--gray);border-radius:var(--radius-sm);padding:12px;">
+      <select id="blood-type-select" onchange="localStorage.setItem('ns_blood_type',this.value)" style="width:100%;border:none;background:transparent;font-size:16px;font-weight:600;color:var(--text);outline:none;cursor:pointer;">
+        <option value="">Select blood type</option>
+        <option value="A+">A+</option>
+        <option value="A-">A-</option>
+        <option value="B+">B+</option>
+        <option value="B-">B-</option>
+        <option value="AB+">AB+</option>
+        <option value="AB-">AB-</option>
+        <option value="O+">O+</option>
+        <option value="O-">O-</option>
+      </select>
+    </div>
+    <div class="section-label">Health Conditions</div>
+    <div id="condition-buttons" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+    <div class="section-label" id="lbl-health-goals">Health goals</div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <div class="goal-item">
+        <div class="goal-left">
+          <div class="goal-icon" style="background:var(--blue-light);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#185FA5" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/></svg></div>
+          <div><div class="goal-name" id="lbl-water">Daily water</div><div class="goal-sub">Recommended: 2L</div></div>
+        </div>
+        <span class="goal-pill badge-safe">2L / day</span>
+      </div>
+      <div class="goal-item">
+        <div class="goal-left">
+          <div class="goal-icon" style="background:#FAECE7;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D85A30" stroke-width="2"><path d="M18 8h1a4 4 0 010 8h-1"/><path d="M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg></div>
+          <div><div class="goal-name" id="lbl-calories">Daily calories</div><div class="goal-sub" id="calorie-sub">Based on your profile</div></div>
+        </div>
+        <span class="goal-pill badge-caution" id="calorie-goal">-- kcal</span>
+      </div>
+    </div>
+    <div class="section-label" id="lbl-my-allergies">My allergies</div>
+    <div class="tag-row" id="profile-allergy-tags"></div>
+    <button class="btn full-btn" onclick="saveProfile()" id="btn-save">Save profile</button>
+    <div id="profile-saved" style="display:none;text-align:center;font-size:13px;color:var(--green);font-weight:600;">✓ Saved</div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="screen" id="screen-settings">
+    <div class="section-label" id="lbl-settings-title">App Settings</div>
+
+    <!-- Language Selector Button -->
+    <div class="settings-card">
+      <div class="settings-card-header">
+        <div class="settings-icon" style="background:var(--green-light);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+        </div>
+        <div>
+          <div class="settings-card-title" id="lbl-language-setting">Language</div>
+          <div class="settings-card-sub" id="lbl-language-current">Current language</div>
+        </div>
+        <button class="btn settings-lang-btn" id="settings-lang-open-btn" onclick="document.getElementById('lang-splash').classList.remove('hidden')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+          Languages
+        </button>
+      </div>
+      <div id="settings-lang-list" class="settings-lang-list"></div>
+    </div>
+
+    <!-- API Key (for Chrome / standalone use) -->
+    <div class="settings-card" id="api-key-card">
+      <div class="settings-card-header">
+        <div class="settings-icon" style="background:#FFF3CD;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B8860B" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        </div>
+        <div style="flex:1;">
+          <div class="settings-card-title">API Key <span style="font-size:10px;background:#FFF3CD;color:#B8860B;padding:2px 7px;border-radius:10px;margin-left:4px;font-weight:600;">Chrome / Browser</span></div>
+          <div class="settings-card-sub" id="api-key-status">Required when using in Chrome</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <input type="password" id="api-key-input" placeholder="AIza..." style="flex:1;padding:10px 13px;border:1.5px solid var(--gray2);border-radius:10px;font-size:13px;outline:none;font-family:monospace;" oninput="this.style.borderColor='var(--green)'" />
+        <button class="btn" onclick="saveApiKey()" style="white-space:nowrap;">Save Key</button>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-top:8px;line-height:1.6;">
+        Get a free key at <b>aistudio.google.com</b> → Get API Key. Your key is stored only on this device.
+      </div>
+    </div>
+
+    <!-- Allergen Quick-Add -->
+    <div class="settings-card">
+      <div class="settings-card-header">
+        <div class="settings-icon" style="background:#FAECE7;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D85A30" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div>
+          <div class="settings-card-title" id="lbl-settings-allergies">My Allergies & Conditions</div>
+          <div class="settings-card-sub" id="lbl-settings-allergies-sub">Manage your allergy profile</div>
+        </div>
+      </div>
+      <div class="tag-row" id="settings-allergy-tags" style="margin-top:8px;"></div>
+      <div class="allergy-add visible" id="settings-allergy-add-row" style="margin-top:8px;">
+        <input type="text" id="settings-allergy-input" onkeydown="if(event.key==='Enter')addAllergyFromSettings()"/>
+        <button class="btn" onclick="addAllergyFromSettings()" id="settings-btn-add-label">Add</button>
+      </div>
+    </div>
+
+    <!-- Account -->
+    <div class="settings-card">
+      <div class="settings-card-header">
+        <div class="settings-icon" style="background:var(--blue-light);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </div>
+        <div>
+          <div class="settings-card-title" id="lbl-settings-account">Account</div>
+          <div class="settings-card-sub" id="settings-user-email">—</div>
+        </div>
+      </div>
+      <button onclick="doSignOut()" style="width:100%;margin-top:12px;padding:12px;background:#FCEBEB;color:#A32D2D;border:1.5px solid #F09595;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .2s;" onmouseover="this.style.background='#F7C1C1'" onmouseout="this.style.background='#FCEBEB'" id="settings-signout-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4m7 14 5-5-5-5m5 5H9"/></svg>
+        Sign out
+      </button>
+    </div>
+  </div>
+
+  <!-- ABOUT -->
+  <div class="screen" id="screen-about">
+    <div class="founder-hero">
+      <div class="founder-photo-wrap">
+        <div class="founder-photo">
+          <img src="data:image/jpeg;base64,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AIAQKKAAAACABCoAFzSgAAAEACC2DVlr63r8HvksoACAAAoACSkzVl1QSwQoABKIogAPH8n6PzqBQCCoKgAsAAABYFgAAAAACABAQ//EAAL/2gAMAwEAAgADAAAAIfPPPPPPPPPPPPPPOMMPOMLDPPONOcbz2y1QANPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOIxOPz752ZKIcPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPfPPPPPPPPPPPPOO7Hx9CCugDPc8T9dPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPfPPffPPPPPPPPPQE18LK/JXZG0jII48/PPPPPPPPPPPPPfPPPPPPPPPPPPPPPPPPffffffPPPPNbL/Zv3EUon/lRuF0M511PPPPPPPPPfffffffPPPPPPPPPPPPPPfffffffPPPKw7VwDxhducYERjFbud8Cy3PPPPPPPPPffffPPPPPPPPPfPPPPPPffffffPPONz8M8vbkJjSPOpG9PCRsENk29PPPPPPPPPPffPPPPPPPPPfffPPPffPPfPPPPPYwB+qERi+ZfYQpO416zI0cCC3fPPPPPPPPffPPPPPPPPPPfffPPfffffffffPN3V8uYKvTfy8VYGTfdXRSvrZnP/PPPPfPPffffffPPPPPPPfffPPfffffffffPX3PkUYWcfzuriy76injR2Xhtf91fPPPffffffffffPPPPPPfffPfPffffffffKfb6fw4WYY/kpnsgguNmWFsdEt6XfPPPfffffffffffPPPPPffPPPPffPPffPPP6EgJvJpIegl6oAKt5kudQLn+9iD/ADzz3zzz33zzz3zzzzzz33zzzz33z33zzygOCUk0BxAk13XcihPXUUWlBhCgXyfzzzzzzz3zzz3zzzzzzz33zzzz333333zyA++qSEDWVKuuIn6TMkQrn0mCyJ5Evzzzzzz3zz333zzzzzz33zzz3333333zywgcitIFpWReeGNZTyIKk6hqZH1LJpvzzzz333zz3333zzzzzzzz3zz333333zzyi9cB4le/R7NbJnssuNZCs8GTlKr+fzzzz3zz3333333zzzzzzzzzzzz3zz3zzyhcu51CXz9figv0/LbnOgJuZCCGKhvzzzzzzz33zz3zzzzzzzzzzzz333z33zzzxutdoF2+ciOQCE1q5gNryytsC7gBPzzzzzzz33zz33zzz3zz33zz3333333zzzy/vlBAOsRQ667odt8aaYP8D+FRWzfzzzzz33zzz33zzzz3zz33333333333zzDCnA802jfPqpsTpiPUV8OnoyDdvuSfzzzzzz3333333z333zzz333z3333zz3wjzcVbow3U5kBjIPp4lSKHI0wGxlLsnDzzzzzzz333z333zzzz333zzz33zz3zzxo2MnKZI+7RGS90IW7eBXvbpcEoJ6Wjfzzzzzz3zzz3zzzzzz33zzz33zz33zyzHIjQv+yjbeuzfbKRZ62L7lV5FL6yKhTzzzzzzzz33zzz3zzz33333z33333zzwwRhplsPmV6xoJu+APjDjaflmiI3gEzbzzz3zz333333333zz33333zz3333zzzwiuuxRt3bRJXLpqK74v47SvbHC5sFTzzz33zz333zz3333zzz333zzzzzz33zyzsG7Hj1sNRCYtZb7TfaXBTSLDsINZTzzzzzzz3zzz33zz3zz3zzzz3zzzz3zzzx9RbDAl0xiqZGeRuOfqSMjajg/oGnbzzzzzzzzzzzzzzzzzz3zzzzzzzz33zzzxAQMgUn+eMV/v6/LUvR3u0Ig2n04bzzzzzzzzzz33zzz33zz33z333zz33z33zzyedu8yoP8D9pZQE595c81ox8+g2/zzzzzzzzz33333333z33z333z3333333zzwlzAQEQBc2/rq0kJjOTgFahNjenzzzzzzzzzz333333z3zzz33zzz3zzz33zzzyncmbeJKN8hbnlEuUH175YPYHzzzzzzzzzz333zz3zzz3zz333zz33zz3zzzzzy0342mmVrHpc9tHU8TrKTxGWLTzzzzzzzz333zz3zzzzzzz3z3z33zz333zzzzyjR/qbv4SbOJCcBBndBGf/wAqTU88888889999999988898898999899999988888QAdh1fHWVyJF+jJ0HIshfMo088998999999998998888888988889889888888F+EV65ydW1MyKxTJ4q1KsrHc88888999899988988888888988889889988888oEYWxfF4u4my2eDM3joppMg8888889888998889888888889889888998888888QnhCqgqKfXMGE0Zf9Ri6G98888899888988898888888989999999999988888tUSFqZRqgDVHKxrQZyaCo9888898888888998888888888999999999998889940e/+SpCt21aFPIVO1y0Y88888888oc888998898888888888889989988898848cz1Oy2N57IJFnOABgjXU88888888888898888888888888888888888889888254uP2ZJ9G788Jb+dSJRU8888888888888888888888888888888888888884w+p6o/Zy2e2GKu7FPbuUVc8888888888888888888888888888889888898884AX1QP8WYhhdO9v7Hn4S4Z9888408888888888888888888888888888889888sEspO6ZwBQzT3rjtn5i/ghy8848888sc888M88888888888888888888888888oYVRaDoO3Rn2vdf3e8zPcR+jAE888888888888888888888888888889888888UiWPO1m1TZDUYibm4CfeEp6l0Q88888888888888888888888898888888888/U3X2085iBqpsIy6h3tprQxLNca8888888888888888888888898888888888iwFAPNVopluVSNepIexJxvMtRmGQFV88988888888888888888888888888843Z9hak4teVBYuMEMOjZX5lTUy/q9pBz/8888889888888888889888888881mCkEgZKT1NIxJVhHS6/3VVFj1widFL5NZFX008888888888888888888888370QwwAAVpH24Q2bf5hRX3thpr7ADQVFrpRx1dUsX+088888888888888885ghplCAAMMcRl7avB4n3tBBBNNR9Lb99LVBHpBBBB6YkMye588888888888859Mht94gFU888FlRZjCQjW/5J9+6qAn6H7b95FOxNNB0SsIwMZx18888888923k9P8AffXCBvPPIBaaT77Aynx/CvgjgkJ9CYGbWABiffSUfvPNCEJFFk+/POmwIBXffff7uP3PPNluNAdzChcB55JTe8EOEy4QpQXlLNlfTQU6tPPLAAMJKGpLAb/ffeN//VtLOOKvlrIoRyModqi+A8U/IP3+FJvVWhPLMiQQTUlPPPPPPPDHKH8XfYggvveRVWuNisglqiwx09ZhF/lBJyCLDOSZ61MUPHIBjMDMnPPNNPPPPPOBfegjgglv6AcTZvrggkp9z5YGnmwoFO99lKCyDbc0VlIOIAJkrvPPPPOJABPPNMohnvrggtvu6ivvvhgrhZQUCmB+K0E5JW8o1FVuHH1uJEIAALMPPPNPPAAAAAADjnvvviggipnqvvvhjqkjQRR+5PQxAscodAHk3azgfbAAAAANPGNPNOJAAAAADOugksttvjgnvgkvvigqqKi08nPKSGqNwzFyEMIKidzbAAAAAPPPNLAEAAAAAEEAggggggvvhlvogglqirofl30CtfACAn/K9vCAALj+1PAgAIiAPPHCAAAAAAAAAACACggggvkgvqgggqgvheOtowItPHAU2M36AAHPvuvKAggEAjPPDAADCAAEBDDHOOLKgggvvirohrgqgvmQKiFywByFG5LC/KAFPPvjvKAAAEALvOOAIEAAHPPPKvPONCgAgnqonrgggug+rAlKAww0D69Y/wD/AMAA08++U8gAAAAU88soE8M8888yCeAA4wACCGO6O2+6CGqOGgeQADfLBMIb3hVcAAQw++R4AMMM8c40oss88884CCG+/8QAAv/aAAwDAQACAAMAAAAQ8888888888888884ww84wsM884073EwYFTAA0888888888888888888888888888888888888888888888888880pVSOkCMZ5Dw888888888888888888888888888888888988888888888884g9WFC+fThOvQUyT088888888888888888888888888888898899888888888jJa7CB5NgM057VGjy90888888888888988888888888888888899999988888mNlTD4dAddXIMsTw2FyoU8888888899999998888888888888899999998888oeD0Wj9/wBe9bP5aOqUIpNvFPPPPPPPPPffffPPPPPPPPPfPPPPPPffffffPPONRuV9BsiKV/PPmElYIz0Df/8A3Tzzzzzzzzz33zzzzzzzzz333zzz33zz3yzzzz9ahtpC99ypvZHJTUzjAmCEcGJ/zzzzzzzz33zzzzzzzzzz333zz333333333zyjsGCGjnpKyhKtg07IfuOPOYgb7Tzzz3zz333333zzzzzzz333zz333333333zsYSB3NbTUhX2VyjTkFnuv8AX7ieZ/8APPPffffffffffPPPPPPfffPfPffffffffL6wrjANbZaJ+8x86ywS8oLv2ChX5/PPPfffffffffffPPPPPffPPPPffPPffPPOOpACyPwKxfcP1JD9GSXlbPiRMavcPPPfPPPffPPPfPPPPPPffPPPPffPffPPKOEYI9hYRGBeX5AYRo25txcOPkPnoxHPPPPPPfPPPfPPPPPPPffPPPPffffffPIJGmtIXDQYsMGdO3ombFrY9UHJzhIwPPPPPPfPPfffPPPPPPffPPPfffffffPLCJm73hYl+DixKzTBd3deR/EkbZdaBlPPPPfffPPffffPPPPPPPPfPPffffffPPKGBT/gFRfkx4A06ZOIBb0unEZNaj3lPPPPfPPfffffffPPPPPPPPPPPPfPPfPPKNgYlIF+GUYj4K1Gf/cyoEQIauZnTkPPPPPPPffPPfPPPPPPPPPPPPfffPffPPPODza2nnLLOVhkLofldjJl2DKHFx7hHPPPPPPffPPffPPPbPPffPPfffffffPPPJIb/gmQloj6ntkVvCXu/OYcT+fOlVPPPPPffPPPffPPPPaPPfffffffffffPMMO1qHmBlLhyI6Gu24bYP1ri1wwlyZfPPPPPPfffffffPfffPPPfffPfffbHPfDD7gIKn0QAsAnIadmC4yWSO5gcrXtt9NPPPPPPPfffPfffPLPPfffPPPffPPfPLbzmyIGcQDo7euJc2yJm0DcXyejyjKCvvPLANPPfPPPfPPPLPPffPPPffPPffPKGhJs1UTn0aXTBLz7pRV8OPuMM8YIbptvPPPPPPPPffPPPfKPPfffffPfffffPPC4woF7l0FkAXdkKCeFEBmHHtETJH5HFfPPPfPPffffffffaPPfffffPPffffPPCqzKeXtMZ8v3jmtNObvGx+vTP6MQdtPPPPffPPfffPPfffSPPPfffPPPPPPffPPP/IMH2rCqKquA8BkjYk6ISGckvXtifPPPPPPPfPPPffPPSPPfPPPPeMAPPfPPLNUSPUup/Wn4z83xojRTeiPX9o2aNl/PPONDPPPPPPPPPPLPPfPPPPKAFPffPPPLh/5f2vKnr/ch2ynGLOARoiywNDGHPPPDHPPPPPffPPPfePPffPfffPPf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" alt="Abdiaziz Idow Cali" style="width:100%;height:100%;object-fit:cover;object-position:center top;"/>
+        </div>
+        <div class="founder-verified"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+      </div>
+      <div class="founder-name">Abdiaziz Idow Cali</div>
+      <div class="founder-role">Application Developer &amp; Founder of NutriScan</div>
+      <div class="founder-badge">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        Zamzam University · Baidoa, Somalia
+      </div>
+    </div>
+
+    <div class="about-stat-grid">
+      <div class="about-stat"><div class="about-stat-num">AI</div><div class="about-stat-label">Powered analysis</div></div>
+      <div class="about-stat"><div class="about-stat-num">v1.0</div><div class="about-stat-label">First release</div></div>
+      <div class="about-stat"><div class="about-stat-num">30+</div><div class="about-stat-label">Languages</div></div>
+      <div class="about-stat"><div class="about-stat-num">∞</div><div class="about-stat-label">Foods supported</div></div>
+    </div>
+
+    <div class="about-card">
+      <div class="about-card-header"><div class="about-card-header-title">Education &amp; background</div></div>
+      <div class="edu-item">
+        <div class="edu-dot" style="background:#E6F1FB;">🎓</div>
+        <div>
+          <div class="edu-title">Zamzam University</div>
+          <div class="edu-sub">Application Developer · Faculty of Information Technology</div>
+          <div class="edu-year">Current · Baidoa, Somalia</div>
+        </div>
+      </div>
+      <div class="edu-item">
+        <div class="edu-dot" style="background:#EAF3DE;">🏫</div>
+        <div>
+          <div class="edu-title">Mujamac Al-Kuwait School</div>
+          <div class="edu-sub">Secondary &amp; High School Graduate</div>
+          <div class="edu-year">Completed · Baidoa, Somalia</div>
+        </div>
+      </div>
+      <div class="edu-item">
+        <div class="edu-dot" style="background:#FAEEDA;">📚</div>
+        <div>
+          <div class="edu-title">Mujamac Al-Kuwait School</div>
+          <div class="edu-sub">Primary School · Early Education</div>
+          <div class="edu-year">Completed · Baidoa, Somalia</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="about-card">
+      <div class="about-card-header"><div class="about-card-header-title">App information</div></div>
+      <div class="app-info-row"><span class="app-info-label">App name</span><span class="app-info-val">NutriScan</span></div>
+      <div class="app-info-row"><span class="app-info-label">Version</span><span class="app-info-val">4.0.0</span></div>
+      <div class="app-info-row"><span class="app-info-label">AI engine</span><span class="app-info-val">Claude by Anthropic</span></div>
+      <div class="app-info-row"><span class="app-info-label">Languages</span><span class="app-info-val">30+ world languages</span></div>
+      <div class="app-info-row"><span class="app-info-label">Platform</span><span class="app-info-val">Web (HTML5)</span></div>
+      <div class="app-info-row"><span class="app-info-label">Developer</span><span class="app-info-val">Abdiaziz Idow Cali</span></div>
+    </div>
+
+    <div class="about-card">
+      <div class="about-card-header"><div class="about-card-header-title">Contact developer</div></div>
+      <div class="app-info-row">
+        <span class="app-info-label">📞 Phone</span>
+        <a href="tel:+252624806923" style="font-size:13px;font-weight:600;color:var(--green);text-decoration:none;">+252 624 806 923</a>
+      </div>
+      <div class="app-info-row">
+        <span class="app-info-label">✉️ Email</span>
+        <a href="mailto:cabdijuxa@gmail.com" style="font-size:13px;font-weight:600;color:var(--green);text-decoration:none;">cabdijuxa@gmail.com</a>
+      </div>
+    </div>
+
+    <div class="about-card">
+      <div class="about-card-header"><div class="about-card-header-title">Mission</div></div>
+      <div style="padding:14px 16px;font-size:14px;color:var(--text2);line-height:1.7;">
+        NutriScan was built to give every person — regardless of their nutrition knowledge or language — the power to instantly know if what they're about to eat or drink is safe for their body. From allergies to personal health goals, NutriScan makes food safety personal, simple, and accessible to everyone in the world.
+      </div>
+    </div>
+
+    <!-- COPYRIGHT BLOCK -->
+    <div class="copyright-block">
+      <div class="copyright-logo"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5v-5l-2 2-1.41-1.41L12 7.67l4.41 4.42L15 13.5l-2-2v5h-2z"/></svg></div>
+      <div class="copyright-name">NutriScan</div>
+      <div class="copyright-line">Made with ❤️ in Zamzam, Baidoa, Bay Region, Somalia 🇸🇴<br/>Protecting food safety with AI — free for everyone.</div>
+      <div class="copyright-year">© 2026 NutriScan · All rights reserved</div>
+    </div>
+    <button onclick="doSignOut()" style="width:100%;padding:13px;background:#FCEBEB;color:#A32D2D;border:1.5px solid #F09595;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .2s;" onmouseover="this.style.background='#F7C1C1'" onmouseout="this.style.background='#FCEBEB'">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4m7 14 5-5-5-5m5 5H9"/></svg>
+      Sign out
+    </button>
+      <div class="copyright-name">© 2026 NutriScan</div>
+      <div class="copyright-line">
+        All rights reserved.<br/>
+        Designed &amp; developed by <strong>Abdiaziz Idow Cali</strong><br/>
+        Application Developer · Zamzam University, Baidoa, Somalia<br/>
+        Graduate of Mujamac Al-Kuwait School, Baidoa, Somalia
+      </div>
+      <div class="copyright-year">🛡️ All intellectual property rights reserved · 2026</div>
+    </div>
+  </div>
+
+  </div><!-- /app-main -->
+
+  <div class="bottom-nav">
+    <div class="nav-btn active" id="nav-scan" onclick="switchNav('scan')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><polyline points="8,9 8,3 16,3 16,9"/><line x1="3" y1="9" x2="21" y2="9"/><polyline points="8,15 8,21 16,21 16,15"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+      <span id="nav-lbl-scan">Scan</span>
+    </div>
+    <div class="nav-btn" id="nav-history" onclick="switchNav('history')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>
+      <span id="nav-lbl-history">History</span>
+    </div>
+    <div class="nav-btn" id="nav-profile" onclick="switchNav('profile')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span id="nav-lbl-profile">Profile</span>
+    </div>
+    <div class="nav-btn" id="nav-settings" onclick="switchNav('settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      <span id="nav-lbl-settings">Settings</span>
+    </div>
+    <div class="nav-btn" id="nav-about" onclick="switchNav('about')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span id="nav-lbl-about">About</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── Languages ────────────────────────────────────────────────────────────────
+const LANGUAGES = [
+  {code:'en',flag:'🇬🇧',name:'English',native:'English'},
+  {code:'ar',flag:'🇸🇦',name:'Arabic',native:'العربية'},
+  {code:'so',flag:'🇸🇴',name:'Somali',native:'Af Soomaali'},
+  {code:'fr',flag:'🇫🇷',name:'French',native:'Français'},
+  {code:'es',flag:'🇪🇸',name:'Spanish',native:'Español'},
+  {code:'zh',flag:'🇨🇳',name:'Chinese',native:'中文'},
+  {code:'hi',flag:'🇮🇳',name:'Hindi',native:'हिन्दी'},
+  {code:'pt',flag:'🇧🇷',name:'Portuguese',native:'Português'},
+  {code:'ru',flag:'🇷🇺',name:'Russian',native:'Русский'},
+  {code:'de',flag:'🇩🇪',name:'German',native:'Deutsch'},
+  {code:'ja',flag:'🇯🇵',name:'Japanese',native:'日本語'},
+  {code:'ko',flag:'🇰🇷',name:'Korean',native:'한국어'},
+  {code:'it',flag:'🇮🇹',name:'Italian',native:'Italiano'},
+  {code:'tr',flag:'🇹🇷',name:'Turkish',native:'Türkçe'},
+  {code:'sw',flag:'🇰🇪',name:'Swahili',native:'Kiswahili'},
+  {code:'ha',flag:'🇳🇬',name:'Hausa',native:'Hausa'},
+  {code:'am',flag:'🇪🇹',name:'Amharic',native:'አማርኛ'},
+  {code:'ur',flag:'🇵🇰',name:'Urdu',native:'اردو'},
+  {code:'bn',flag:'🇧🇩',name:'Bengali',native:'বাংলা'},
+  {code:'id',flag:'🇮🇩',name:'Indonesian',native:'Bahasa Indonesia'},
+  {code:'ms',flag:'🇲🇾',name:'Malay',native:'Bahasa Melayu'},
+  {code:'vi',flag:'🇻🇳',name:'Vietnamese',native:'Tiếng Việt'},
+  {code:'th',flag:'🇹🇭',name:'Thai',native:'ภาษาไทย'},
+  {code:'fa',flag:'🇮🇷',name:'Persian',native:'فارسی'},
+  {code:'nl',flag:'🇳🇱',name:'Dutch',native:'Nederlands'},
+  {code:'pl',flag:'🇵🇱',name:'Polish',native:'Polski'},
+  {code:'uk',flag:'🇺🇦',name:'Ukrainian',native:'Українська'},
+  {code:'ro',flag:'🇷🇴',name:'Romanian',native:'Română'},
+  {code:'el',flag:'🇬🇷',name:'Greek',native:'Ελληνικά'},
+  {code:'he',flag:'🇮🇱',name:'Hebrew',native:'עברית'},
+  {code:'ta',flag:'🇱🇰',name:'Tamil',native:'தமிழ்'},
+  {code:'yo',flag:'🇳🇬',name:'Yoruba',native:'Yorùbá'},
+];
+
+// UI string translations for core labels
+const UI_STRINGS = {
+  en:{tagline:'AI food safety analysis',scan:'Scan',history:'History',profile:'Profile',settings:'Settings',about:'About',capture:'Capture or describe food',photoTitle:'Take or upload a photo',photoSub:'Food, drink, medicine, supplement',orDescribe:'or describe it',foodPlaceholder:'e.g. chocolate protein bar, paracetamol 500mg...',allergiesTitle:'My allergies & conditions',analyzeBtn:'Analyze food safety →',analyzing:'Analyzing with AI...',analyzingSub:'Checking ingredients, allergens,\nand nutritional profile',recent:'Recent scans',personalStats:'Personal stats',age:'Age',weight:'Weight',height:'Height',years:'years',bmi:'Body Mass Index',under:'Underweight',normal:'Normal',over:'Overweight',obese:'Obese',gender:'Gender',male:'Male',female:'Female',goals:'Health goals',water:'Daily water',calories:'Daily calories',myAllergies:'My allergies',save:'Save profile',addAllergy:'Add allergy',addBtn:'Add',allergyPlaceholder:'e.g. nuts, dairy, gluten...',verdictLabels:{safe:'Healthy',caution:'Caution',danger:'Risk Detected',normal:'Normal'},nutritional:'Nutritional breakdown',signOut:'Sign out',analysisFailedTitle:'Analysis Failed',fetchError:'Network error — please check your internet connection and try again.',tapToChange:'📷 Tap to change',alertPhoto:'Please upload a photo or describe what you want to analyze.',savedMsg:'✓ Saved',createAccount:'Create account',signIn:'Sign in',mustRegister:'You must register or sign in to use NutriScan.',fullName:'Full name',emailAddress:'Email address',password:'Password',confirmPassword:'Confirm password',namePlaceholder:'e.g. Abdullahi Mohamed',passPlaceholder:'At least 6 characters',repeatPlaceholder:'Repeat password',registerToStart:'Register to start scanning food safely with AI.',welcomeBack:'Welcome back',signInToAccount:'Sign in to your NutriScan account.',noAccount:'No account yet?',createOne:'Create one',alreadyHave:'Already have an account?',incorrectCredentials:'Incorrect email or password.',nameRequired:'Please enter your name.',emailRequired:'Please enter a valid email.',passRequired:'Password must be at least 6 characters.',passMismatch:'Passwords do not match.',accountCreated:'✓ Account created! Signing you in…',installNutriScan:'Install NutriScan',addToHome:'Add to home screen for quick access',install:'Install',installIOSTitle:'Install NutriScan on iOS:',installIOSStep1:'Tap the Share button (⬆️) in Safari,',installIOSStep2:'then tap "Add to Home Screen" 📲',installIOSStep3:'and tap Add.',closeBtn:'✕ Close',settingsTitle:'App Settings',languageSetting:'Language',languageCurrent:'Choose your display language',languagesBtnLabel:'Languages',settingsAllergiesSub:'Manage your allergy profile',settingsAccount:'Account'},
+  ar:{tagline:'تحليل سلامة الغذاء بالذكاء الاصطناعي',scan:'مسح',history:'السجل',profile:'الملف',settings:'الإعدادات',about:'عن التطبيق',capture:'التقط أو صف الطعام',photoTitle:'التقط أو ارفع صورة',photoSub:'طعام، مشروب، دواء، مكمل',orDescribe:'أو صفه',foodPlaceholder:'مثال: بروتين بار بالشوكولاتة...',allergiesTitle:'حساسيتي والحالات الطبية',analyzeBtn:'تحليل سلامة الغذاء ←',analyzing:'جاري التحليل...',analyzingSub:'فحص المكونات والحساسية',recent:'عمليات المسح الأخيرة',personalStats:'البيانات الشخصية',age:'العمر',weight:'الوزن',height:'الطول',years:'سنة',bmi:'مؤشر كتلة الجسم',under:'نقص الوزن',normal:'طبيعي',over:'زيادة الوزن',obese:'سمنة',gender:'الجنس',male:'ذكر',female:'أنثى',goals:'أهداف صحية',water:'ماء يومي',calories:'سعرات يومية',myAllergies:'حساسيتي',save:'حفظ الملف',addAllergy:'إضافة حساسية',addBtn:'إضافة',allergyPlaceholder:'مثال: مكسرات، ألبان...',verdictLabels:{safe:'صحي',caution:'تنبيه',danger:'خطر',normal:'عادي'},nutritional:'القيم الغذائية',signOut:'تسجيل الخروج',analysisFailedTitle:'فشل التحليل',fetchError:'خطأ في الشبكة — يرجى التحقق من اتصالك بالإنترنت والمحاولة مرة أخرى.',tapToChange:'📷 انقر للتغيير',alertPhoto:'يرجى تحميل صورة أو وصف ما تريد تحليله.',savedMsg:'✓ تم الحفظ',createAccount:'إنشاء حساب',signIn:'تسجيل الدخول',mustRegister:'يجب عليك التسجيل أو تسجيل الدخول لاستخدام NutriScan.',fullName:'الاسم الكامل',emailAddress:'البريد الإلكتروني',password:'كلمة المرور',confirmPassword:'تأكيد كلمة المرور',namePlaceholder:'مثال: عبدالله محمد',passPlaceholder:'6 أحرف على الأقل',repeatPlaceholder:'أعد كلمة المرور',registerToStart:'سجل للبدء في فحص الغذاء بأمان باستخدام الذكاء الاصطناعي.',welcomeBack:'مرحباً مجدداً',signInToAccount:'سجل دخولك إلى حساب NutriScan.',noAccount:'ليس لديك حساب؟',createOne:'أنشئ واحداً',alreadyHave:'لديك حساب بالفعل؟',incorrectCredentials:'بريد إلكتروني أو كلمة مرور غير صحيحة.',nameRequired:'يرجى إدخال اسمك.',emailRequired:'يرجى إدخال بريد إلكتروني صحيح.',passRequired:'يجب أن تكون كلمة المرور 6 أحرف على الأقل.',passMismatch:'كلمات المرور غير متطابقة.',accountCreated:'✓ تم إنشاء الحساب! جاري تسجيل الدخول…',installNutriScan:'تثبيت NutriScan',addToHome:'أضف إلى الشاشة الرئيسية للوصول السريع',install:'تثبيت',closeBtn:'✕ إغلاق',settingsTitle:'إعدادات التطبيق',languageSetting:'اللغة',languageCurrent:'اختر لغة العرض',languagesBtnLabel:'اللغات',settingsAllergiesSub:'إدارة ملف الحساسية',settingsAccount:'الحساب'},
+  so:{tagline:'Baaritaanka badbaadada cuntada AI',scan:'Sawir',history:'Taariikhda',profile:'Xogta',settings:'Goobaha',about:'Ku saabsan',capture:'Sawir ama sharax cunto',photoTitle:'Qaad ama gali sawir',photoSub:'Cunto, cabitaan, dawo, kumilit',orDescribe:'ama sharaxo',foodPlaceholder:'Tusaale: baastada bilcaan ah...',allergiesTitle:'Xasaasiyaddayda',analyzeBtn:'Baaritaan badbaado →',analyzing:'Waxaa la baarinayaa...',analyzingSub:'Hubinta walxaha iyo xasaasiyada',recent:'Baaritaannada dhowaan',personalStats:'Xogta shakhsiga',age:'Da\'da',weight:'Miisaanka',height:'Dhererka',years:'sano',bmi:'Xadhiga jidhka',under:'Miisaan yar',normal:'Caadi',over:'Miisaan badan',obese:'Barwaaqo',gender:'Jinsi',male:'Lab',female:'Dheddig',goals:'Hadafyada caafimaadka',water:'Biyo maalinle',calories:'Kaariyad maalinle',myAllergies:'Xasaasiyaddayda',save:'Kaydi xogta',addAllergy:'Kudar xasaasiyad',addBtn:'Kudar',allergyPlaceholder:'Tus: miskaawi, caano...',verdictLabels:{safe:'Caafimaad qab',caution:'Digasho',danger:'Khatar',normal:'Caadi'},nutritional:'Qiimaha nafaqada',signOut:'Ka bax',analysisFailedTitle:'Baaritaanku Ku Guul Darreystay',fetchError:'Khalad shabakad ah — fadlan hubi xiriirkaaga internet-ka oo mar kale isku day.',tapToChange:'📷 Taabo si aad u beddesho',alertPhoto:'Fadlan geli sawir ama sharax waxa aad baarin rabto.',savedMsg:'✓ La kaydiyey',createAccount:'Abuuri xisaab',signIn:'Soo gal',mustRegister:'Waa inaad diiwaan gasho ama gasho si aad NutriScan u isticmaasho.',fullName:'Magaca buuxa',emailAddress:'Cinwaanka email-ka',password:'Furaha sirta ah',confirmPassword:'Xaqiiji furaha',namePlaceholder:'Tusaale: Cabdullahi Maxamed',passPlaceholder:'6 xaraf oo ugu yaraan',repeatPlaceholder:'Ku celi furaha',registerToStart:'Isdiiwaangeli si aad cuntada aad badbaado ula xiriirto AI.',welcomeBack:'Ku soo dhawoow',signInToAccount:'Ku gal xisaabta NutriScan.',noAccount:'Ma lihid xisaab?',createOne:'Abuuri mid',alreadyHave:'Xisaab miyaad horteed lahayd?',incorrectCredentials:'Email ama furaha sirta ah waa khalad.',nameRequired:'Fadlan geli magacaaga.',emailRequired:'Fadlan geli email sax ah.',passRequired:'Furaha waa inuu yahay ugu yaraan 6 xaraf.',passMismatch:'Furaha sirta ah kuma mid aha.',accountCreated:'✓ Xisaabta waa la abuuray! Waxaa la galinayaa…',installNutriScan:'Ku rakib NutriScan',addToHome:'Ku dar shaashad hore si aad si dhakhso ah u hesho',install:'Rakib',closeBtn:'✕ Xir',settingsTitle:'Goobaha Barnaamijka',languageSetting:'Luqadda',languageCurrent:'Dooro luqadda muujinta',languagesBtnLabel:'Luqadaha',settingsAllergiesSub:'Xaaladaynta xasaasiyaddaada',settingsAccount:'Xisaabta'},
+  fr:{tagline:'Analyse sécurité alimentaire IA',scan:'Scanner',history:'Historique',profile:'Profil',settings:'Paramètres',about:'À propos',capture:'Capturez ou décrivez',photoTitle:'Prendre ou importer une photo',photoSub:'Aliment, boisson, médicament',orDescribe:'ou décrivez-le',foodPlaceholder:'Ex: barre protéinée chocolat...',allergiesTitle:'Mes allergies & conditions',analyzeBtn:'Analyser la sécurité →',analyzing:'Analyse en cours...',analyzingSub:'Vérification des ingrédients',recent:'Analyses récentes',personalStats:'Statistiques personnelles',age:'Âge',weight:'Poids',height:'Taille',years:'ans',bmi:'Indice de Masse Corporelle',under:'Sous-poids',normal:'Normal',over:'Surpoids',obese:'Obèse',gender:'Genre',male:'Homme',female:'Femme',goals:'Objectifs santé',water:'Eau quotidienne',calories:'Calories quotidiennes',myAllergies:'Mes allergies',save:'Sauvegarder',addAllergy:'Ajouter allergie',addBtn:'Ajouter',allergyPlaceholder:'Ex: noix, lactose, gluten...',verdictLabels:{safe:'Sain',caution:'Attention',danger:'Risque',normal:'Normal'},nutritional:'Informations nutritionnelles',signOut:'Se déconnecter',analysisFailedTitle:'Analyse Échouée',fetchError:'Erreur réseau — veuillez vérifier votre connexion internet et réessayer.',tapToChange:'📷 Appuyer pour changer',alertPhoto:'Veuillez télécharger une photo ou décrire ce que vous souhaitez analyser.',savedMsg:'✓ Sauvegardé',createAccount:'Créer un compte',signIn:'Se connecter',mustRegister:'Vous devez vous inscrire ou vous connecter pour utiliser NutriScan.',fullName:'Nom complet',emailAddress:'Adresse e-mail',password:'Mot de passe',confirmPassword:'Confirmer le mot de passe',namePlaceholder:'ex: Jean Dupont',passPlaceholder:'Au moins 6 caractères',repeatPlaceholder:'Répéter le mot de passe',registerToStart:'Inscrivez-vous pour analyser vos aliments en toute sécurité avec l\'IA.',welcomeBack:'Bienvenue',signInToAccount:'Connectez-vous à votre compte NutriScan.',noAccount:'Pas encore de compte?',createOne:'Créez-en un',alreadyHave:'Déjà un compte?',incorrectCredentials:'Email ou mot de passe incorrect.',nameRequired:'Veuillez entrer votre nom.',emailRequired:'Veuillez entrer un email valide.',passRequired:'Le mot de passe doit comporter au moins 6 caractères.',passMismatch:'Les mots de passe ne correspondent pas.',accountCreated:'✓ Compte créé! Connexion en cours…',installNutriScan:'Installer NutriScan',addToHome:'Ajouter à l\'écran d\'accueil pour un accès rapide',install:'Installer',closeBtn:'✕ Fermer',settingsTitle:'Paramètres',languageSetting:'Langue',languageCurrent:'Choisir la langue d\'affichage',languagesBtnLabel:'Langues',settingsAllergiesSub:'Gérer votre profil d\'allergie',settingsAccount:'Compte'},
+  es:{tagline:'Análisis de seguridad alimentaria IA',scan:'Escanear',history:'Historial',profile:'Perfil',about:'Acerca de',capture:'Captura o describe comida',photoTitle:'Tomar o subir una foto',photoSub:'Comida, bebida, medicamento',orDescribe:'o descríbelo',foodPlaceholder:'Ej: barra de proteína con chocolate...',allergiesTitle:'Mis alergias y condiciones',analyzeBtn:'Analizar seguridad alimentaria →',analyzing:'Analizando con IA...',analyzingSub:'Verificando ingredientes y alergias',recent:'Análisis recientes',personalStats:'Estadísticas personales',age:'Edad',weight:'Peso',height:'Altura',years:'años',bmi:'Índice de Masa Corporal',under:'Bajo peso',normal:'Normal',over:'Sobrepeso',obese:'Obesidad',gender:'Género',male:'Hombre',female:'Mujer',goals:'Objetivos de salud',water:'Agua diaria',calories:'Calorías diarias',myAllergies:'Mis alergias',save:'Guardar perfil',addAllergy:'Agregar alergia',addBtn:'Agregar',allergyPlaceholder:'Ej: nueces, lácteos, gluten...',verdictLabels:{safe:'Saludable',caution:'Precaución',danger:'Riesgo',normal:'Normal'},nutritional:'Información nutricional',signOut:'Cerrar sesión',analysisFailedTitle:'Análisis Fallido',fetchError:'Error de red — verifica tu conexión a internet e inténtalo de nuevo.',tapToChange:'📷 Toca para cambiar',alertPhoto:'Por favor sube una foto o describe lo que deseas analizar.',savedMsg:'✓ Guardado',createAccount:'Crear cuenta',signIn:'Iniciar sesión',mustRegister:'Debes registrarte o iniciar sesión para usar NutriScan.',fullName:'Nombre completo',emailAddress:'Correo electrónico',password:'Contraseña',confirmPassword:'Confirmar contraseña',namePlaceholder:'ej: Juan García',passPlaceholder:'Al menos 6 caracteres',repeatPlaceholder:'Repetir contraseña',registerToStart:'Regístrate para analizar tus alimentos con seguridad usando IA.',welcomeBack:'Bienvenido de nuevo',signInToAccount:'Inicia sesión en tu cuenta NutriScan.',noAccount:'¿No tienes cuenta?',createOne:'Crea una',alreadyHave:'¿Ya tienes cuenta?',incorrectCredentials:'Correo o contraseña incorrectos.',nameRequired:'Por favor ingresa tu nombre.',emailRequired:'Por favor ingresa un correo válido.',passRequired:'La contraseña debe tener al menos 6 caracteres.',passMismatch:'Las contraseñas no coinciden.',accountCreated:'✓ ¡Cuenta creada! Iniciando sesión…',installNutriScan:'Instalar NutriScan',addToHome:'Agregar a la pantalla de inicio para acceso rápido',install:'Instalar',closeBtn:'✕ Cerrar'},
+  zh:{tagline:'AI食品安全分析',scan:'扫描',history:'历史',profile:'档案',about:'关于',capture:'拍摄或描述食物',photoTitle:'拍照或上传图片',photoSub:'食物、饮料、药物、补充剂',orDescribe:'或描述它',foodPlaceholder:'例如：巧克力蛋白棒...',allergiesTitle:'我的过敏和状况',analyzeBtn:'分析食品安全 →',analyzing:'AI分析中...',analyzingSub:'检查成分和过敏原',recent:'最近扫描',personalStats:'个人数据',age:'年龄',weight:'体重',height:'身高',years:'岁',bmi:'体重指数',under:'体重不足',normal:'正常',over:'超重',obese:'肥胖',gender:'性别',male:'男',female:'女',goals:'健康目标',water:'每日饮水',calories:'每日卡路里',myAllergies:'我的过敏',save:'保存档案',addAllergy:'添加过敏',addBtn:'添加',allergyPlaceholder:'例如：坚果、乳制品...',verdictLabels:{safe:'健康',caution:'注意',danger:'风险',normal:'普通'},nutritional:'营养成分',signOut:'退出登录',analysisFailedTitle:'分析失败',fetchError:'网络错误 — 请检查您的网络连接后重试。',tapToChange:'📷 点击更换',alertPhoto:'请上传照片或描述您要分析的内容。',savedMsg:'✓ 已保存',createAccount:'创建账户',signIn:'登录',mustRegister:'您必须注册或登录才能使用NutriScan。',fullName:'全名',emailAddress:'电子邮件地址',password:'密码',confirmPassword:'确认密码',namePlaceholder:'例如：张伟',passPlaceholder:'至少6个字符',repeatPlaceholder:'重复密码',registerToStart:'注册以使用AI安全扫描食品。',welcomeBack:'欢迎回来',signInToAccount:'登录您的NutriScan账户。',noAccount:'还没有账户？',createOne:'创建一个',alreadyHave:'已有账户？',incorrectCredentials:'邮箱或密码不正确。',nameRequired:'请输入您的姓名。',emailRequired:'请输入有效的邮箱地址。',passRequired:'密码必须至少6个字符。',passMismatch:'密码不匹配。',accountCreated:'✓ 账户已创建！正在登录…',installNutriScan:'安装NutriScan',addToHome:'添加到主屏幕以快速访问',install:'安装',closeBtn:'✕ 关闭'},
+  hi:{tagline:'AI खाद्य सुरक्षा विश्लेषण',scan:'स्कैन',history:'इतिहास',profile:'प्रोफाइल',about:'के बारे में',capture:'खाना कैप्चर या वर्णन करें',photoTitle:'फोटो लें या अपलोड करें',photoSub:'खाना, पेय, दवा, सप्लीमेंट',orDescribe:'या इसका वर्णन करें',foodPlaceholder:'जैसे: चॉकलेट प्रोटीन बार...',allergiesTitle:'मेरी एलर्जी और स्थितियां',analyzeBtn:'खाद्य सुरक्षा विश्लेषण करें →',analyzing:'AI के साथ विश्लेषण...',analyzingSub:'सामग्री और एलर्जी जांच',recent:'हाल के स्कैन',personalStats:'व्यक्तिगत आंकड़े',age:'आयु',weight:'वजन',height:'ऊंचाई',years:'साल',bmi:'बॉडी मास इंडेक्स',under:'कम वजन',normal:'सामान्य',over:'अधिक वजन',obese:'मोटापा',gender:'लिंग',male:'पुरुष',female:'महिला',goals:'स्वास्थ्य लक्ष्य',water:'दैनिक पानी',calories:'दैनिक कैलोरी',myAllergies:'मेरी एलर्जी',save:'प्रोफाइल सेव करें',addAllergy:'एलर्जी जोड़ें',addBtn:'जोड़ें',allergyPlaceholder:'जैसे: मेवे, डेयरी...',verdictLabels:{safe:'स्वस्थ',caution:'सावधान',danger:'खतरा',normal:'सामान्य'},nutritional:'पोषण संबंधी जानकारी',signOut:'साइन आउट',analysisFailedTitle:'विश्लेषण विफल',fetchError:'नेटवर्क त्रुटि — कृपया अपना इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।',tapToChange:'📷 बदलने के लिए टैप करें',alertPhoto:'कृपया एक फोटो अपलोड करें या जो आप विश्लेषण करना चाहते हैं उसका वर्णन करें।',savedMsg:'✓ सहेजा गया',createAccount:'खाता बनाएं',signIn:'साइन इन करें',mustRegister:'NutriScan उपयोग करने के लिए आपको पंजीकरण या साइन इन करना होगा।',fullName:'पूरा नाम',emailAddress:'ईमेल पता',password:'पासवर्ड',confirmPassword:'पासवर्ड की पुष्टि करें',namePlaceholder:'जैसे: राजेश कुमार',passPlaceholder:'कम से कम 6 अक्षर',repeatPlaceholder:'पासवर्ड दोहराएं',registerToStart:'AI के साथ सुरक्षित रूप से भोजन स्कैन करने के लिए पंजीकरण करें।',welcomeBack:'वापस स्वागत है',signInToAccount:'अपने NutriScan खाते में साइन इन करें।',noAccount:'अभी तक कोई खाता नहीं?',createOne:'एक बनाएं',alreadyHave:'पहले से खाता है?',incorrectCredentials:'गलत ईमेल या पासवर्ड।',nameRequired:'कृपया अपना नाम दर्ज करें।',emailRequired:'कृपया एक वैध ईमेल दर्ज करें।',passRequired:'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',passMismatch:'पासवर्ड मेल नहीं खाते।',accountCreated:'✓ खाता बनाया गया! लॉग इन हो रहे हैं…',installNutriScan:'NutriScan इंस्टॉल करें',addToHome:'त्वरित पहुंच के लिए होम स्क्रीन में जोड़ें',install:'इंस्टॉल करें',closeBtn:'✕ बंद करें'},
+  pt:{tagline:'Análise de segurança alimentar IA',scan:'Escanear',history:'Histórico',profile:'Perfil',about:'Sobre',capture:'Capture ou descreva o alimento',photoTitle:'Tirar ou enviar uma foto',photoSub:'Alimento, bebida, medicamento',orDescribe:'ou descreva',foodPlaceholder:'Ex: barra de proteína de chocolate...',allergiesTitle:'Minhas alergias e condições',analyzeBtn:'Analisar segurança alimentar →',analyzing:'Analisando com IA...',analyzingSub:'Verificando ingredientes e alergias',recent:'Análises recentes',personalStats:'Estatísticas pessoais',age:'Idade',weight:'Peso',height:'Altura',years:'anos',bmi:'Índice de Massa Corporal',under:'Abaixo do peso',normal:'Normal',over:'Sobrepeso',obese:'Obeso',gender:'Gênero',male:'Homem',female:'Mulher',goals:'Metas de saúde',water:'Água diária',calories:'Calorias diárias',myAllergies:'Minhas alergias',save:'Salvar perfil',addAllergy:'Adicionar alergia',addBtn:'Adicionar',allergyPlaceholder:'Ex: nozes, laticínios, glúten...',verdictLabels:{safe:'Saudável',caution:'Cuidado',danger:'Risco',normal:'Normal'},nutritional:'Informação nutricional',signOut:'Sair',analysisFailedTitle:'Análise Falhou',fetchError:'Erro de rede — verifique sua conexão com a internet e tente novamente.',tapToChange:'📷 Toque para mudar',alertPhoto:'Por favor envie uma foto ou descreva o que deseja analisar.',savedMsg:'✓ Salvo',createAccount:'Criar conta',signIn:'Entrar',mustRegister:'Você deve se registrar ou entrar para usar o NutriScan.',fullName:'Nome completo',emailAddress:'Endereço de e-mail',password:'Senha',confirmPassword:'Confirmar senha',namePlaceholder:'ex: João Silva',passPlaceholder:'Pelo menos 6 caracteres',repeatPlaceholder:'Repetir senha',registerToStart:'Registre-se para analisar alimentos com segurança usando IA.',welcomeBack:'Bem-vindo de volta',signInToAccount:'Entre na sua conta NutriScan.',noAccount:'Ainda não tem conta?',createOne:'Crie uma',alreadyHave:'Já tem uma conta?',incorrectCredentials:'E-mail ou senha incorretos.',nameRequired:'Por favor insira seu nome.',emailRequired:'Por favor insira um e-mail válido.',passRequired:'A senha deve ter pelo menos 6 caracteres.',passMismatch:'As senhas não coincidem.',accountCreated:'✓ Conta criada! Entrando…',installNutriScan:'Instalar NutriScan',addToHome:'Adicionar à tela inicial para acesso rápido',install:'Instalar',closeBtn:'✕ Fechar'},
+  ru:{tagline:'ИИ-анализ безопасности питания',scan:'Сканер',history:'История',profile:'Профиль',about:'О нас',capture:'Сфотографируйте или опишите еду',photoTitle:'Сделать или загрузить фото',photoSub:'Еда, напиток, лекарство',orDescribe:'или опишите',foodPlaceholder:'Напр.: протеиновый батончик...',allergiesTitle:'Мои аллергии',analyzeBtn:'Анализировать →',analyzing:'Анализ с ИИ...',analyzingSub:'Проверка ингредиентов и аллергенов',recent:'Недавние сканы',personalStats:'Личные данные',age:'Возраст',weight:'Вес',height:'Рост',years:'лет',bmi:'Индекс массы тела',under:'Недовес',normal:'Норма',over:'Избыточный вес',obese:'Ожирение',gender:'Пол',male:'Мужской',female:'Женский',goals:'Цели здоровья',water:'Вода в день',calories:'Калории в день',myAllergies:'Мои аллергии',save:'Сохранить профиль',addAllergy:'Добавить аллергию',addBtn:'Добавить',allergyPlaceholder:'Напр.: орехи, молоко...',verdictLabels:{safe:'Здорово',caution:'Осторожно',danger:'Опасно',normal:'Нормально'},nutritional:'Пищевая ценность',signOut:'Выйти',analysisFailedTitle:'Анализ не удался',fetchError:'Ошибка сети — проверьте подключение к интернету и попробуйте снова.',tapToChange:'📷 Нажмите для замены',alertPhoto:'Пожалуйста, загрузите фото или опишите то, что хотите проанализировать.',savedMsg:'✓ Сохранено',createAccount:'Создать аккаунт',signIn:'Войти',mustRegister:'Вы должны зарегистрироваться или войти, чтобы использовать NutriScan.',fullName:'Полное имя',emailAddress:'Электронная почта',password:'Пароль',confirmPassword:'Подтвердить пароль',namePlaceholder:'напр.: Иван Иванов',passPlaceholder:'Не менее 6 символов',repeatPlaceholder:'Повторите пароль',registerToStart:'Зарегистрируйтесь для безопасного анализа пищи с ИИ.',welcomeBack:'С возвращением',signInToAccount:'Войдите в аккаунт NutriScan.',noAccount:'Нет аккаунта?',createOne:'Создать',alreadyHave:'Уже есть аккаунт?',incorrectCredentials:'Неверный email или пароль.',nameRequired:'Пожалуйста, введите ваше имя.',emailRequired:'Пожалуйста, введите действительный email.',passRequired:'Пароль должен содержать не менее 6 символов.',passMismatch:'Пароли не совпадают.',accountCreated:'✓ Аккаунт создан! Выполняется вход…',installNutriScan:'Установить NutriScan',addToHome:'Добавить на главный экран для быстрого доступа',install:'Установить',closeBtn:'✕ Закрыть'},
+  de:{tagline:'KI-Lebensmittelsicherheitsanalyse',scan:'Scannen',history:'Verlauf',profile:'Profil',about:'Über',capture:'Foto oder Beschreibung',photoTitle:'Foto aufnehmen oder hochladen',photoSub:'Essen, Getränk, Medikament',orDescribe:'oder beschreiben',foodPlaceholder:'z.B. Schokoladen-Proteinriegel...',allergiesTitle:'Meine Allergien',analyzeBtn:'Lebensmittelsicherheit analysieren →',analyzing:'KI analysiert...',analyzingSub:'Inhaltsstoffe und Allergene prüfen',recent:'Letzte Scans',personalStats:'Persönliche Daten',age:'Alter',weight:'Gewicht',height:'Größe',years:'Jahre',bmi:'Body-Mass-Index',under:'Untergewicht',normal:'Normal',over:'Übergewicht',obese:'Adipositas',gender:'Geschlecht',male:'Männlich',female:'Weiblich',goals:'Gesundheitsziele',water:'Tägliches Wasser',calories:'Tägliche Kalorien',myAllergies:'Meine Allergien',save:'Profil speichern',addAllergy:'Allergie hinzufügen',addBtn:'Hinzufügen',allergyPlaceholder:'z.B. Nüsse, Laktose, Gluten...',verdictLabels:{safe:'Gesund',caution:'Vorsicht',danger:'Risiko',normal:'Normal'},nutritional:'Nährwertangaben',signOut:'Abmelden',analysisFailedTitle:'Analyse Fehlgeschlagen',fetchError:'Netzwerkfehler — bitte überprüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.',tapToChange:'📷 Tippen zum Ändern',alertPhoto:'Bitte laden Sie ein Foto hoch oder beschreiben Sie, was Sie analysieren möchten.',savedMsg:'✓ Gespeichert',createAccount:'Konto erstellen',signIn:'Anmelden',mustRegister:'Sie müssen sich registrieren oder anmelden, um NutriScan zu verwenden.',fullName:'Vollständiger Name',emailAddress:'E-Mail-Adresse',password:'Passwort',confirmPassword:'Passwort bestätigen',namePlaceholder:'z.B. Max Mustermann',passPlaceholder:'Mindestens 6 Zeichen',repeatPlaceholder:'Passwort wiederholen',registerToStart:'Registrieren Sie sich, um Lebensmittel sicher mit KI zu analysieren.',welcomeBack:'Willkommen zurück',signInToAccount:'Melden Sie sich bei Ihrem NutriScan-Konto an.',noAccount:'Noch kein Konto?',createOne:'Erstellen',alreadyHave:'Bereits ein Konto?',incorrectCredentials:'Falsche E-Mail oder falsches Passwort.',nameRequired:'Bitte geben Sie Ihren Namen ein.',emailRequired:'Bitte geben Sie eine gültige E-Mail ein.',passRequired:'Das Passwort muss mindestens 6 Zeichen lang sein.',passMismatch:'Die Passwörter stimmen nicht überein.',accountCreated:'✓ Konto erstellt! Anmeldung läuft…',installNutriScan:'NutriScan installieren',addToHome:'Zum Startbildschirm hinzufügen für schnellen Zugriff',install:'Installieren',closeBtn:'✕ Schließen'},
+};
+
+// Fallback: for languages not in UI_STRINGS, use English UI but tell AI to respond in that language
+function getUIStrings(code) {
+  return UI_STRINGS[code] || UI_STRINGS['en'];
+}
+
+let currentLang = localStorage.getItem('ns_lang') || null;
+let currentLangCode = currentLang || 'en';
+
+// Build language grid
+function buildLangGrid() {
+  const grid = document.getElementById('lang-grid');
+  grid.innerHTML = '';
+  LANGUAGES.forEach(l => {
+    const btn = document.createElement('div');
+    btn.className = 'lang-btn';
+    btn.innerHTML = `<span class="flag">${l.flag}</span><span class="lname">${l.name}<br/><span class="lnative">${l.native}</span></span>`;
+    btn.onclick = () => selectLanguage(l);
+    grid.appendChild(btn);
+  });
+}
+
+function selectLanguage(l) {
+  currentLangCode = l.code;
+  localStorage.setItem('ns_lang', l.code);
+  localStorage.setItem('ns_lang_name', l.name);
+  localStorage.setItem('ns_lang_flag', l.flag);
+  document.getElementById('lang-splash').classList.add('hidden');
+  // Show flag + native name in pill (not just code)
+  document.getElementById('lang-pill-btn').textContent = l.flag + ' ' + l.native;
+  applyUIStrings(l.code);
+  renderSettingsLangList();
+}
+
+function applyUIStrings(code) {
+  const s = getUIStrings(code);
+  const set = (id, val) => { const el = document.getElementById(id); if(el && val !== undefined) el.textContent = val; };
+  const setHTML = (id, val) => { const el = document.getElementById(id); if(el && val !== undefined) el.innerHTML = val; };
+  const setPlaceholder = (id, val) => { const el = document.getElementById(id); if(el && val) el.placeholder = val; };
+
+  // Header & tabs
+  set('lbl-tagline', s.tagline);
+  set('tab-scan', s.scan); set('tab-history', s.history); set('tab-profile', s.profile); set('tab-settings', s.settings||'Settings'); set('tab-about', s.about);
+  set('nav-lbl-scan', s.scan); set('nav-lbl-history', s.history); set('nav-lbl-profile', s.profile); set('nav-lbl-settings', s.settings||'Settings'); set('nav-lbl-about', s.about);
+  set('snav-lbl-scan', s.scan); set('snav-lbl-history', s.history); set('snav-lbl-profile', s.profile); set('snav-lbl-settings', s.settings||'Settings'); set('snav-lbl-about', s.about);
+
+  // Scan screen
+  set('lbl-capture', s.capture);
+  set('lbl-photo-title', s.photoTitle); set('lbl-photo-sub', s.photoSub);
+  set('lbl-or', s.orDescribe);
+  setPlaceholder('food-text', s.foodPlaceholder);
+  set('lbl-allergies-title', s.allergiesTitle);
+  document.getElementById('analyze-btn').textContent = s.analyzeBtn;
+  set('lbl-analyzing', s.analyzing); set('lbl-analyzing-sub', s.analyzingSub);
+  set('lbl-recent', s.recent);
+
+  // Profile
+  set('lbl-personal-stats', s.personalStats);
+  set('lbl-age', s.age); set('lbl-weight', s.weight); set('lbl-height', s.height);
+  set('lbl-years', s.years); set('lbl-bmi', s.bmi);
+  set('lbl-under', s.under); set('lbl-normal', s.normal); set('lbl-over', s.over); set('lbl-obese', s.obese);
+  set('lbl-gender', s.gender);
+  document.getElementById('btn-male').textContent = s.male;
+  document.getElementById('btn-female').textContent = s.female;
+  set('lbl-health-goals', s.goals);
+  set('lbl-water', s.water); set('lbl-calories', s.calories);
+  set('lbl-my-allergies', s.myAllergies);
+  document.getElementById('btn-save').textContent = s.save;
+  set('btn-add-label', s.addBtn);
+  setPlaceholder('allergy-input', s.allergyPlaceholder);
+
+  // Sign-out buttons
+  const signOutBtns = document.querySelectorAll('[data-i18n-signout]');
+  signOutBtns.forEach(btn => btn.textContent = s.signOut || 'Sign out');
+  // Update header sign-out button (has an svg + text node)
+  const headerSignout = document.getElementById('header-signout-btn');
+  if (headerSignout && s.signOut) {
+    const svgEl = headerSignout.querySelector('svg');
+    headerSignout.textContent = s.signOut;
+    if (svgEl) headerSignout.insertBefore(svgEl, headerSignout.firstChild);
+  }
+  // Side nav sign-out
+  const sideSignout = document.querySelector('.side-nav-signout');
+  if (sideSignout && s.signOut) {
+    const svgEl2 = sideSignout.querySelector('svg');
+    sideSignout.textContent = s.signOut;
+    if (svgEl2) sideSignout.insertBefore(svgEl2, sideSignout.firstChild);
+  }
+
+  // Auth gate — welcome screen
+  const wlSignup = document.querySelector('.wl-btn-signup');
+  const wlLogin = document.querySelector('.wl-btn-login');
+  const wlNote = document.querySelector('.wl-note');
+  if (wlSignup && s.createAccount) wlSignup.textContent = s.createAccount;
+  if (wlLogin && s.signIn) wlLogin.textContent = s.signIn;
+  if (wlNote && s.mustRegister) wlNote.textContent = s.mustRegister;
+
+  // Register form
+  set('af-title-register', s.createAccount);
+  set('af-sub-register', s.registerToStart);
+  const regLabels = document.querySelectorAll('[data-auth="register"] .af-label');
+  if (regLabels.length >= 4) {
+    if(s.fullName) regLabels[0].textContent = s.fullName;
+    if(s.emailAddress) regLabels[1].textContent = s.emailAddress;
+    if(s.password) regLabels[2].textContent = s.password;
+    if(s.confirmPassword) regLabels[3].textContent = s.confirmPassword;
+  }
+  const regNameInput = document.getElementById('reg-name');
+  const regEmailInput = document.getElementById('reg-email');
+  const regPassInput = document.getElementById('reg-pass');
+  const regPass2Input = document.getElementById('reg-pass2');
+  if (regNameInput && s.namePlaceholder) regNameInput.placeholder = s.namePlaceholder;
+  if (regEmailInput) regEmailInput.placeholder = 'your@email.com';
+  if (regPassInput && s.passPlaceholder) regPassInput.placeholder = s.passPlaceholder;
+  if (regPass2Input && s.repeatPlaceholder) regPass2Input.placeholder = s.repeatPlaceholder;
+  const regSubmit = document.querySelector('#register-form .af-submit');
+  if (regSubmit && s.createAccount) regSubmit.textContent = s.createAccount;
+  const regSwitch = document.querySelector('#register-form .af-switch');
+  if (regSwitch && s.alreadyHave && s.signIn) regSwitch.innerHTML = `${s.alreadyHave} <a onclick="showLogin()">${s.signIn}</a>`;
+  // Register error messages
+  set('err-reg-name', s.nameRequired || 'Please enter your name.');
+  set('err-reg-email', s.emailRequired || 'Please enter a valid email.');
+  set('err-reg-pass', s.passRequired || 'Password must be at least 6 characters.');
+  set('err-reg-pass2', s.passMismatch || 'Passwords do not match.');
+  const regSuccess = document.getElementById('reg-success');
+  if (regSuccess && s.accountCreated) regSuccess.textContent = s.accountCreated;
+
+  // Login form
+  set('af-title-login', s.welcomeBack);
+  set('af-sub-login', s.signInToAccount);
+  const liLabels = document.querySelectorAll('[data-auth="login"] .af-label');
+  if (liLabels.length >= 2) {
+    if(s.emailAddress) liLabels[0].textContent = s.emailAddress;
+    if(s.password) liLabels[1].textContent = s.password;
+  }
+  const liSubmit = document.querySelector('#login-form .af-submit');
+  if (liSubmit && s.signIn) liSubmit.textContent = s.signIn;
+  const liSwitch = document.querySelector('#login-form .af-switch');
+  if (liSwitch && s.noAccount && s.createOne) liSwitch.innerHTML = `${s.noAccount} <a onclick="showRegister()">${s.createOne}</a>`;
+  set('err-login-wrong', s.incorrectCredentials || 'Incorrect email or password.');
+  set('err-li-email', 'Please enter your email.');
+  set('err-li-pass', 'Please enter your password.');
+
+  // Install banner
+  const installText = document.querySelector('.install-text strong');
+  const installSpan = document.querySelector('.install-text span');
+  const installBtn2 = document.querySelector('.install-btn');
+  if (installText && s.installNutriScan) installText.textContent = s.installNutriScan;
+  if (installSpan && s.addToHome) installSpan.textContent = s.addToHome;
+  if (installBtn2 && s.install) installBtn2.textContent = s.install;
+
+  // Update tap-to-change in overlay if image is present
+  const overlay = document.querySelector('#scan-area .overlay span');
+  if (overlay && s.tapToChange) overlay.textContent = s.tapToChange;
+
+  // Update document direction for RTL languages
+  const rtlLangs = ['ar','he','fa','ur'];
+  document.documentElement.dir = rtlLangs.includes(code) ? 'rtl' : 'ltr';
+
+  renderAllergyTags();
+  // Refresh settings screen if open
+  const settingsScreen = document.getElementById('screen-settings');
+  if (settingsScreen && settingsScreen.classList.contains('active')) renderSettingsScreen();
+}
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let allergies = [];
+let healthConditions = JSON.parse(localStorage.getItem('ns_conditions') || '[]');
+let currentImageBase64 = null;
+let scanHistory = JSON.parse(localStorage.getItem('ns_history') || '[]');
+let gender = localStorage.getItem('ns_gender') || '';
+
+// ─── Health Conditions ────────────────────────────────────────────────────────
+const HEALTH_CONDITIONS_LIST = ['Diabetes','High Blood Pressure','Heart Disease','Kidney Disease','High Cholesterol'];
+function toggleCondition(cond) {
+  if (healthConditions.includes(cond)) {
+    healthConditions = healthConditions.filter(c => c !== cond);
+  } else {
+    healthConditions.push(cond);
+  }
+  localStorage.setItem('ns_conditions', JSON.stringify(healthConditions));
+  renderConditionButtons();
+}
+function renderConditionButtons() {
+  const container = document.getElementById('condition-buttons');
+  if (!container) return;
+  container.innerHTML = HEALTH_CONDITIONS_LIST.map(c => {
+    const active = healthConditions.includes(c);
+    return `<button onclick="toggleCondition('${c}')" style="padding:8px 14px;border-radius:20px;font-size:13px;font-weight:500;cursor:pointer;border:1.5px solid ${active?'var(--green)':'var(--gray2)'};background:${active?'var(--green-light)':'var(--gray)'};color:${active?'var(--green-dark)':'var(--text2)'};transition:all 0.2s;">${active?'✓ ':''} ${c}</button>`;
+  }).join('');
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  buildLangGrid();
+  const saved = JSON.parse(localStorage.getItem('ns_profile') || '{}');
+  if (saved.age) document.getElementById('p-age').value = saved.age;
+  if (saved.weight) document.getElementById('p-weight').value = saved.weight;
+  if (saved.height) document.getElementById('p-height').value = saved.height;
+  if (saved.allergies) { allergies = saved.allergies; }
+  if (gender) { document.getElementById('btn-' + gender).style.background = 'var(--green)'; document.getElementById('btn-' + gender).style.color = 'white'; }
+
+  // Blood type
+  const savedBT = localStorage.getItem('ns_blood_type') || '';
+  if (savedBT) {
+    const btEl = document.getElementById('blood-type-select');
+    if (btEl) btEl.value = savedBT;
+  }
+
+  // Render condition buttons
+  renderConditionButtons();
+
+  if (currentLangCode && currentLangCode !== 'en') {
+    const l = LANGUAGES.find(x => x.code === currentLangCode);
+    if (l) {
+      document.getElementById('lang-splash').classList.add('hidden');
+      document.getElementById('lang-pill-btn').textContent = l.flag + ' ' + l.native;
+      applyUIStrings(l.code);
+    }
+  } else if (!localStorage.getItem('ns_lang')) {
+    // Show splash first time
+  } else {
+    document.getElementById('lang-splash').classList.add('hidden');
+    const en = LANGUAGES.find(x => x.code === 'en');
+    document.getElementById('lang-pill-btn').textContent = en.flag + ' ' + en.native;
+    applyUIStrings('en');
+  }
+
+  renderAllergyTags();
+  updateBMI();
+  renderHistory();
+});
+
+// ─── Navigation ───────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['scan','history','profile','settings','about'][i] === name));
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  // Sync side nav
+  ['scan','history','profile','settings','about'].forEach(n => {
+    const el = document.getElementById('snav-' + n);
+    if(el) el.classList.toggle('active', n === name);
+  });
+  if (name === 'history') renderHistory();
+  if (name === 'profile') renderProfileAllergies();
+  if (name === 'settings') renderSettingsScreen();
+}
+function switchNav(name) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const navEl = document.getElementById('nav-' + name);
+  if(navEl) navEl.classList.add('active');
+  switchTab(name);
+}
+
+// ─── Image Upload ─────────────────────────────────────────────────────────────
+function handleImageUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    currentImageBase64 = ev.target.result.split(',')[1];
+    const area = document.getElementById('scan-area');
+    area.classList.add('has-image');
+    document.getElementById('scan-placeholder').innerHTML = '';
+    let img = area.querySelector('img');
+    if (!img) { img = document.createElement('img'); area.appendChild(img); }
+    img.src = ev.target.result;
+    let ov = area.querySelector('.overlay');
+    if (!ov) { ov = document.createElement('div'); ov.className = 'overlay'; area.appendChild(ov); }
+    ov.innerHTML = `<span>${(getUIStrings(currentLangCode).tapToChange || '📷 Tap to change')}</span>`;
+    area.onclick = () => document.getElementById('file-input').click();
+    document.getElementById('scan-result').style.display = 'none';
+    document.getElementById('scan-result').innerHTML = '';
+  };
+  reader.readAsDataURL(file);
+}
+
+// ─── Allergies ────────────────────────────────────────────────────────────────
+function toggleAllergyInput() {
+  const row = document.getElementById('allergy-add-row');
+  row.classList.toggle('visible');
+  if (row.classList.contains('visible')) document.getElementById('allergy-input').focus();
+}
+function addAllergy() {
+  const input = document.getElementById('allergy-input');
+  const val = input.value.trim();
+  if (!val) return;
+  if (!allergies.includes(val)) { allergies.push(val); renderAllergyTags(); }
+  input.value = '';
+  document.getElementById('allergy-add-row').classList.remove('visible');
+}
+function removeAllergy(a) {
+  allergies = allergies.filter(x => x !== a);
+  renderAllergyTags();
+}
+function renderAllergyTags() {
+  const s = getUIStrings(currentLangCode);
+  const container = document.getElementById('allergy-tags');
+  if (!container) return;
+  container.innerHTML = '';
+  allergies.forEach(a => {
+    const tag = document.createElement('span');
+    tag.className = 'tag allergy';
+    tag.innerHTML = `⚠ ${a} <span class="remove" onclick="removeAllergy('${a}')">×</span>`;
+    container.appendChild(tag);
+  });
+  const addBtn = document.createElement('span');
+  addBtn.className = 'tag add-tag';
+  addBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> ${s.addAllergy}`;
+  addBtn.onclick = toggleAllergyInput;
+  container.appendChild(addBtn);
+  // Update profile summary bar
+  const bar = document.getElementById('profile-summary-bar');
+  if (bar) {
+    const bt = localStorage.getItem('ns_blood_type');
+    const parts = [];
+    if (bt) parts.push(`🩸 ${bt}`);
+    if (allergies.length) parts.push(`⚠️ Allergies: ${allergies.join(', ')}`);
+    if (healthConditions.length) parts.push(`💊 ${healthConditions.join(', ')}`);
+    bar.textContent = parts.length ? parts.join(' · ') : 'No profile set — go to Profile tab to add your details';
+  }
+}
+
+// ─── Analysis ─────────────────────────────────────────────────────────────────
+async function runAnalysis() {
+  const foodText = document.getElementById('food-text').value.trim();
+  if (!currentImageBase64 && !foodText) { alert(getUIStrings(currentLangCode).alertPhoto || 'Please upload a photo or describe what you want to analyze.'); return; }
+
+  const profile = getProfile();
+  const allergyList = allergies.length ? allergies.join(', ') : 'none';
+  const conditionsList = healthConditions.length ? healthConditions.join(', ') : 'none';
+  const langName = LANGUAGES.find(l => l.code === currentLangCode)?.name || 'English';
+  const bloodType = localStorage.getItem('ns_blood_type') || 'unknown';
+
+  const systemPrompt = `You are NutriScan, an expert AI nutritionist and food safety guard. Analyze the food/drink/medicine/supplement and give a PERSONALIZED, detailed health assessment.
+
+IMPORTANT: Respond ENTIRELY in ${langName}. Every single text field must be in ${langName} — no exceptions.
+
+Return ONLY valid JSON — no markdown, no backticks, no explanation text outside the JSON:
+{
+  "itemName": "identified food/item name in ${langName}",
+  "verdict": "safe" | "caution" | "danger" | "normal",
+  "verdictTitle": "short descriptive title max 6 words in ${langName}",
+  "verdictDescription": "2-3 sentences: what was detected, WHY this verdict, and how it relates to the user's profile — in ${langName}",
+  "allergenAlert": "If allergen found OR condition risk: exactly state what was found and why it is risky for this user. Otherwise null.",
+  "nutrients": [
+    {"name": "Calories", "value": "240 kcal", "percent": 60},
+    {"name": "Protein", "value": "12g", "percent": 40},
+    {"name": "Fat", "value": "8g", "percent": 30},
+    {"name": "Carbs", "value": "30g", "percent": 50},
+    {"name": "Sugar", "value": "10g", "percent": 35},
+    {"name": "Sodium", "value": "200mg", "percent": 20}
+  ],
+  "tip": "one personalized actionable tip for THIS user in ${langName}",
+  "emoji": "single relevant emoji"
+}
+
+VERDICT DECISION RULES (apply strictly in this order):
+1. "danger" → food contains ANY ingredient the user listed as an allergy (${allergyList}), OR food is dangerous for the user's health conditions (${conditionsList}). allergenAlert MUST describe exactly what was found. verdictTitle MUST indicate risk. Example: user has peanut allergy + food has peanuts = DANGER.
+2. "caution" → food is unhealthy (very high sugar, saturated fat, sodium, heavily processed) OR not suitable for user's BMI/conditions but not immediately dangerous. allergenAlert = null.
+3. "safe" → food is genuinely healthy, nutritious, and suitable for user's profile. allergenAlert = null.
+4. "normal" → food is safe but neither particularly healthy nor unhealthy. allergenAlert = null.
+
+CRITICAL ALLERGY CHECK: Compare EVERY ingredient in the food against the user's allergy list: [${allergyList}]. If ANY match exists (even partial, e.g. "milk" matches "dairy", "peanuts" matches "nuts"), verdict MUST be "danger".
+CRITICAL CONDITION CHECK: Compare food nutrition against conditions: [${conditionsList}]. Diabetes = high sugar is dangerous. High blood pressure = high sodium is dangerous. Heart disease = high saturated fat is dangerous.
+
+User profile: Age ${profile.age||'unknown'}, Gender: ${gender||'unknown'}, Blood Type: ${bloodType}, Weight ${profile.weight||'?'}kg, Height ${profile.height||'?'}cm, Allergies: [${allergyList}], Health conditions: [${conditionsList}].`;
+
+  document.getElementById('scan-loading').classList.add('visible');
+  document.getElementById('scan-result').style.display = 'none';
+  document.getElementById('analyze-btn').disabled = true;
+
+  try {
+    // ── PROXY URL ── Replace YOUR_RENDER_URL below after deploying to Render.com
+    const PROXY_URL = 'https://nutriappscan-2.onrender.com/analyze';
+
+    const geminiKey = localStorage.getItem('ns_api_key') || '';
+
+    // Build Gemini parts (text or image+text)
+    let parts;
+    if (currentImageBase64) {
+      parts = [
+        { inlineData: { mimeType: 'image/jpeg', data: currentImageBase64 } },
+        { text: `Analyze this for the user. Additional notes: ${foodText||'none'}` }
+      ];
+    } else {
+      parts = [{ text: `Analyze this food for the user: "${foodText}"` }];
+    }
+
+    let fetchURL, fetchHeaders, fetchBody;
+
+    if (geminiKey) {
+      // Direct Gemini call using the saved API key
+      const geminiModel = 'gemini-1.5-flash';
+      fetchURL = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`;
+      fetchHeaders = { 'Content-Type': 'application/json' };
+      fetchBody = JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: { maxOutputTokens: 1000, temperature: 0.4 }
+      });
+    } else {
+      // No key saved — fall back to proxy
+      if (PROXY_URL.includes('YOUR_RENDER_URL')) {
+        document.getElementById('scan-loading').classList.remove('visible');
+        document.getElementById('analyze-btn').disabled = false;
+        const res = document.getElementById('scan-result');
+        res.style.display = 'flex';
+        res.innerHTML = `<div class="error-card" style="padding:18px;text-align:center;">
+          <div style="font-size:28px;margin-bottom:10px;">🔑</div>
+          <div style="font-weight:700;font-size:15px;margin-bottom:8px;">API Key Required</div>
+          <div style="font-size:13px;line-height:1.7;color:#555;">
+            Go to <b>Settings</b> and enter your Gemini API key.<br>
+            Get a free key at <b>aistudio.google.com</b> → Get API Key.
+          </div>
+        </div>`;
+        return;
+      }
+      fetchURL = PROXY_URL;
+      fetchHeaders = { 'content-type': 'application/json' };
+      fetchBody = JSON.stringify({
+        model: 'gemini-1.5-flash',
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: currentImageBase64
+          ? [{type:'image',source:{type:'base64',media_type:'image/jpeg',data:currentImageBase64}},{type:'text',text:`Analyze this for the user. Additional notes: ${foodText||'none'}`}]
+          : `Analyze this food for the user: "${foodText}"` }]
+      });
+    }
+
+    const response = await fetch(fetchURL, {
+      method: 'POST',
+      headers: fetchHeaders,
+      body: fetchBody
+    });
+    if (!response.ok) {
+      const errData = await response.json().catch(()=>({}));
+      throw new Error(errData.error?.message || `HTTP ${response.status}: ${response.statusText}`);
+    }
+    const data = await response.json();
+    // Handle both direct Gemini response and proxy (Anthropic-compatible) response
+    const raw = data.candidates
+      ? data.candidates[0]?.content?.parts?.map(p => p.text||'').join('')
+      : data.content.map(b => b.text||'').join('');
+    const clean = raw.replace(/```json[\s\S]*?```|```[\s\S]*?```/g, m => m.replace(/```json\n?|```\n?/g,'')).trim();
+    let jsonStr = clean;
+    const jsonMatch = clean.match(/\{[\s\S]*\}/);
+    if (jsonMatch) jsonStr = jsonMatch[0];
+    const result = JSON.parse(jsonStr);
+    document.getElementById('scan-loading').classList.remove('visible');
+    renderResult(result);
+    const histItem = {id:Date.now(),name:result.itemName,verdict:result.verdict,emoji:result.emoji||'🍽️',time:new Date().toLocaleString(),result};
+    scanHistory.unshift(histItem);
+    if (scanHistory.length > 30) scanHistory.pop();
+    localStorage.setItem('ns_history', JSON.stringify(scanHistory));
+  } catch(err) {
+    document.getElementById('scan-loading').classList.remove('visible');
+    const res = document.getElementById('scan-result');
+    res.style.display = 'flex';
+    const s = getUIStrings(currentLangCode);
+    // Give a more helpful error message
+    let errMsg = err.message || 'Unknown error occurred.';
+    if (errMsg.includes('Failed to fetch') || errMsg.includes('NetworkError') || errMsg.includes('network')) {
+      errMsg = 'Could not reach the AI server. Please check your connection and try again.';
+    }
+    res.innerHTML = `<div class="error-card">
+      <div style="font-size:20px;margin-bottom:8px;">⚠️</div>
+      <div style="font-weight:700;margin-bottom:4px;">${s.analysisFailedTitle || 'Analysis Failed'}</div>
+      <div style="font-size:13px;opacity:0.85;margin-bottom:10px;">${errMsg}</div>
+      <button onclick="runAnalysis()" style="padding:8px 16px;background:var(--green);color:white;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">🔄 Try Again</button>
+    </div>`;
+  }
+  document.getElementById('analyze-btn').disabled = false;
+}
+
+function renderResult(r) {
+  const s = getUIStrings(currentLangCode);
+  const container = document.getElementById('scan-result');
+  container.style.display = 'flex';
+  const icons = {safe:'✅',caution:'⚠️',danger:'🚨',normal:'ℹ️'};
+  // Build assessment overview label
+  const assessmentMap = {safe:'Healthy',caution:'Caution',danger:'Risky',normal:'Normal'};
+  const labels = s.verdictLabels;
+  const colors = ['#378ADD','#1D9E75','#E24B4A','#EF9F27','#D85A30','#5DCAA5'];
+  const nutrientsHTML = (r.nutrients||[]).map((n,i) => `
+    <div class="nutrient-item">
+      <div class="nutrient-name">${n.name}</div>
+      <div class="nutrient-bar-bg"><div class="nutrient-bar" style="width:${Math.min(n.percent,100)}%;background:${colors[i%colors.length]};"></div></div>
+      <div class="nutrient-val">${n.value}</div>
+    </div>`).join('');
+  // Overall assessment pill
+  const assessmentColors = {safe:'var(--green)',caution:'var(--amber)',danger:'var(--red)',normal:'var(--text2)'};
+  const assessmentBg = {safe:'var(--green-light)',caution:'var(--amber-light)',danger:'var(--red-light)',normal:'var(--gray)'};
+  container.innerHTML = `
+    <div class="result-card ${r.verdict}">
+      <div class="verdict-badge ${r.verdict}">${icons[r.verdict]} ${labels[r.verdict]}</div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+        <div class="verdict-title" style="flex:1;margin-bottom:0;">${r.emoji||'🍽️'} ${r.verdictTitle}</div>
+        <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:${assessmentBg[r.verdict]};color:${assessmentColors[r.verdict]};border:1px solid ${assessmentColors[r.verdict]};opacity:0.9;">${assessmentMap[r.verdict]||r.verdict}</span>
+      </div>
+      <div class="verdict-desc">${r.verdictDescription}</div>
+      ${r.allergenAlert?`<div style="margin-top:10px;padding:8px 12px;background:rgba(255,255,255,0.5);border-radius:8px;font-size:13px;font-weight:600;">⚠️ ${r.allergenAlert}</div>`:''}
+    </div>
+    ${nutrientsHTML?`<div><div class="section-label" style="margin-bottom:8px;">${s.nutritional}</div><div class="nutrient-list">${nutrientsHTML}</div></div>`:''}
+    ${r.tip?`<div style="background:var(--blue-light);border-radius:var(--radius-sm);padding:12px 14px;display:flex;gap:10px;align-items:flex-start;"><span style="font-size:18px;">💡</span><div style="font-size:13px;color:#0C447C;line-height:1.5;">${r.tip}</div></div>`:''}`;
+}
+
+// ─── Profile ──────────────────────────────────────────────────────────────────
+function getProfile() {
+  return {age:document.getElementById('p-age').value,weight:document.getElementById('p-weight').value,height:document.getElementById('p-height').value};
+}
+function setGender(g) {
+  gender = g;
+  localStorage.setItem('ns_gender', g);
+  document.getElementById('btn-male').style.cssText = g==='male'?'background:var(--green);color:white;flex:1;padding:10px;':'flex:1;padding:10px;';
+  document.getElementById('btn-female').style.cssText = g==='female'?'background:var(--green);color:white;flex:1;padding:10px;':'flex:1;padding:10px;';
+  updateBMI();
+}
+function updateBMI() {
+  const s = getUIStrings(currentLangCode);
+  const w = parseFloat(document.getElementById('p-weight').value);
+  const h = parseFloat(document.getElementById('p-height').value)/100;
+  const age = parseFloat(document.getElementById('p-age').value);
+  const section = document.getElementById('bmi-section');
+  if (!w||!h){section.style.display='none';return;}
+  section.style.display='block';
+  const bmi = w/(h*h);
+  document.getElementById('bmi-score').textContent = bmi.toFixed(1);
+  let label,pillBg,pillColor,advice,dotPos;
+  if(bmi<18.5){label=s.under;pillBg='#B5D4F4';pillColor='#042C53';advice='↑ '+s.calories;dotPos=(bmi/18.5)*22;}
+  else if(bmi<25){label=s.normal;pillBg='#C0DD97';pillColor='#173404';advice='✓ '+s.normal;dotPos=22+((bmi-18.5)/6.5)*38;}
+  else if(bmi<30){label=s.over;pillBg='#FAC775';pillColor='#412402';advice='↓ '+s.calories;dotPos=60+((bmi-25)/5)*22;}
+  else{label=s.obese;pillBg='#F7C1C1';pillColor='#501313';advice='⚕ '+s.obese;dotPos=Math.min(82+((bmi-30)/10)*18,96);}
+  const pill=document.getElementById('bmi-pill');
+  pill.textContent=label;pill.style.background=pillBg;pill.style.color=pillColor;
+  document.getElementById('bmi-advice').textContent=advice;
+  document.getElementById('bmi-dot').style.left=dotPos+'%';
+  if(age){
+    let bmr = gender==='female'?10*w+6.25*(h*100)-5*age-161:10*w+6.25*(h*100)-5*age+5;
+    document.getElementById('calorie-goal').textContent=Math.round(bmr*1.4)+' kcal';
+    document.getElementById('calorie-sub').textContent=s.goals;
+  }
+}
+function saveProfile() {
+  const p = getProfile(); p.allergies = allergies;
+  localStorage.setItem('ns_profile', JSON.stringify(p));
+  // Save blood type
+  const btEl = document.getElementById('blood-type-select');
+  if (btEl) localStorage.setItem('ns_blood_type', btEl.value);
+  // Save conditions
+  localStorage.setItem('ns_conditions', JSON.stringify(healthConditions));
+  const saved = document.getElementById('profile-saved');
+  const s = getUIStrings(currentLangCode);
+  saved.textContent = s.savedMsg || '✓ Saved';
+  saved.style.display='block';
+  setTimeout(()=>saved.style.display='none',2000);
+}
+function renderProfileAllergies() {
+  const container = document.getElementById('profile-allergy-tags');
+  if(!allergies.length){container.innerHTML='<span style="font-size:13px;color:var(--text3);">—</span>';return;}
+  container.innerHTML=allergies.map(a=>`<span class="tag allergy">⚠ ${a}</span>`).join('');
+}
+
+// ─── Settings Screen ──────────────────────────────────────────────────────────
+function saveApiKey() {
+  const input = document.getElementById('api-key-input');
+  const val = (input.value || '').trim();
+  if (!val.startsWith('AIza')) {
+    input.style.borderColor = 'var(--red)';
+    alert('That does not look like a valid Gemini API key. It should start with AIza');
+    return;
+  }
+  localStorage.setItem('ns_api_key', val);
+  input.style.borderColor = 'var(--green)';
+  document.getElementById('api-key-status').textContent = '✅ Key saved — ready to use in Chrome';
+  setTimeout(() => { document.getElementById('api-key-status').textContent = 'Required when using in Chrome'; }, 3000);
+}
+
+function renderSettingsScreen() {
+  const s = getUIStrings(currentLangCode);
+  // Update labels
+  const setTxt = (id, v) => { const el = document.getElementById(id); if(el && v) el.textContent = v; };
+  setTxt('lbl-settings-title', s.settingsTitle || 'App Settings');
+  setTxt('lbl-language-setting', s.languageSetting || 'Language');
+  setTxt('lbl-language-current', s.languageCurrent || 'Choose display language');
+  setTxt('lbl-settings-allergies', s.allergiesTitle || 'My Allergies & Conditions');
+  setTxt('lbl-settings-allergies-sub', s.settingsAllergiesSub || 'Manage your allergy profile');
+  setTxt('lbl-settings-account', s.settingsAccount || 'Account');
+  setTxt('settings-btn-add-label', s.addBtn || 'Add');
+  const settingsInput = document.getElementById('settings-allergy-input');
+  if (settingsInput) settingsInput.placeholder = s.allergyPlaceholder || 'e.g. nuts, dairy, gluten...';
+  const settingsSignout = document.getElementById('settings-signout-btn');
+  if (settingsSignout) {
+    const svgEl = settingsSignout.querySelector('svg');
+    settingsSignout.childNodes.forEach(n => { if(n.nodeType === 3) n.remove(); });
+    settingsSignout.append(' ' + (s.signOut || 'Sign out'));
+    if (svgEl && !settingsSignout.querySelector('svg')) settingsSignout.insertBefore(svgEl, settingsSignout.firstChild);
+  }
+  // Show user email
+  const user = JSON.parse(localStorage.getItem('ns_user') || 'null');
+  const emailEl = document.getElementById('settings-user-email');
+  if (emailEl) emailEl.textContent = user ? user.email : '—';
+  // Update Languages button label
+  const langOpenBtn = document.getElementById('settings-lang-open-btn');
+  if (langOpenBtn) {
+    const svgEl2 = langOpenBtn.querySelector('svg');
+    langOpenBtn.textContent = s.languagesBtnLabel || 'Languages';
+    if (svgEl2) langOpenBtn.insertBefore(svgEl2, langOpenBtn.firstChild);
+  }
+  renderSettingsLangList();
+  renderSettingsAllergies();
+  // Show saved API key status
+  const savedKey = localStorage.getItem('ns_api_key') || '';
+  const keyInput = document.getElementById('api-key-input');
+  const keyStatus = document.getElementById('api-key-status');
+  if (keyInput) keyInput.value = savedKey ? savedKey.slice(0,8) + '••••••••••••••••••••' : '';
+  if (keyStatus) keyStatus.textContent = savedKey ? '✅ API key saved — working in Chrome' : 'Required when using in Chrome';
+}
+
+function renderSettingsLangList() {
+  const container = document.getElementById('settings-lang-list');
+  if (!container) return;
+  container.innerHTML = '';
+  LANGUAGES.forEach(l => {
+    const item = document.createElement('div');
+    item.className = 'settings-lang-item' + (l.code === currentLangCode ? ' active' : '');
+    item.innerHTML = `<span class="flag">${l.flag}</span><span class="lname">${l.name}<br/><span class="lnative">${l.native}</span></span>`;
+    item.onclick = () => selectLanguage(l);
+    container.appendChild(item);
+  });
+}
+
+function renderSettingsAllergies() {
+  const container = document.getElementById('settings-allergy-tags');
+  if (!container) return;
+  const s = getUIStrings(currentLangCode);
+  container.innerHTML = '';
+  allergies.forEach(a => {
+    const tag = document.createElement('span');
+    tag.className = 'tag allergy';
+    tag.innerHTML = `⚠ ${a} <span class="remove" onclick="removeAllergyFromSettings('${a}')">×</span>`;
+    container.appendChild(tag);
+  });
+}
+function addAllergyFromSettings() {
+  const input = document.getElementById('settings-allergy-input');
+  const val = input.value.trim();
+  if (!val) return;
+  if (!allergies.includes(val)) { allergies.push(val); renderAllergyTags(); renderSettingsAllergies(); }
+  input.value = '';
+}
+function removeAllergyFromSettings(a) {
+  allergies = allergies.filter(x => x !== a);
+  renderAllergyTags();
+  renderSettingsAllergies();
+}
+
+
+function renderHistory() {
+  const s = getUIStrings(currentLangCode);
+  const container = document.getElementById('history-list');
+  if(!scanHistory.length){
+    container.innerHTML=`<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg><p>${s.recent}</p><span>—</span></div>`;
+    return;
+  }
+  container.innerHTML=scanHistory.map(item=>`
+    <div class="history-item" onclick="showHistoryDetail('${item.id}')">
+      <div class="history-thumb">${item.emoji||'🍽️'}</div>
+      <div style="flex:1;min-width:0;"><div class="history-name">${item.name}</div><div class="history-time">${item.time}</div></div>
+      <span class="history-badge badge-${item.verdict}">${s.verdictLabels[item.verdict]||item.verdict}</span>
+    </div>`).join('');
+}
+function showHistoryDetail(id) {
+  const item = scanHistory.find(h=>h.id==id);
+  if(!item) return;
+  switchTab('scan');
+  document.getElementById('scan-result').style.display='flex';
+  renderResult(item.result);
+  setTimeout(()=>document.getElementById('screen-scan').scrollTo(0,9999),100);
+}
+
+renderAllergyTags();
+
+// ─── PWA INSTALL ──────────────────────────────────────────────────────────────
+let deferredInstallPrompt = null;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+const isInStandaloneMode = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+const installDismissed = localStorage.getItem('ns_install_dismissed');
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (!installDismissed && !isInStandaloneMode) {
+    setTimeout(() => document.getElementById('install-banner').classList.remove('hidden'), 2500);
+  }
+});
+
+function triggerInstall() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.then(() => {
+      deferredInstallPrompt = null;
+      dismissInstall();
+    });
+  } else if (isIOS) {
+    document.getElementById('install-banner').classList.add('hidden');
+    document.getElementById('ios-hint').classList.add('show');
+  }
+}
+
+function dismissInstall() {
+  document.getElementById('install-banner').classList.add('hidden');
+  localStorage.setItem('ns_install_dismissed','1');
+}
+
+function dismissIOSHint() {
+  document.getElementById('ios-hint').classList.remove('show');
+  localStorage.setItem('ns_install_dismissed','1');
+}
+
+// Show iOS hint after delay if on iOS and not installed
+if (isIOS && !isInStandaloneMode && !installDismissed) {
+  setTimeout(() => {
+    document.getElementById('install-banner').classList.remove('hidden');
+  }, 3000);
+}
+
+// ─── AUTH GATE ────────────────────────────────────────────────────────────────
+// Show auth gate by default; only hide if valid session exists
+(function(){
+  const gate = document.getElementById('auth-gate');
+  if(!localStorage.getItem('ns_user_session')) {
+    // already visible — no action needed
+  } else {
+    gate.classList.add('hidden');
+    const btn = document.getElementById('header-signout-btn');
+    if(btn) btn.style.display = 'flex';
+  }
+})();
+
+function showRegister(){
+  document.getElementById('wl-screen').classList.add('hidden');
+  document.getElementById('login-form').classList.add('hidden');
+  document.getElementById('register-form').classList.remove('hidden');
+}
+function showLogin(){
+  document.getElementById('wl-screen').classList.add('hidden');
+  document.getElementById('register-form').classList.add('hidden');
+  document.getElementById('login-form').classList.remove('hidden');
+}
+function backToWelcome(){
+  document.getElementById('register-form').classList.add('hidden');
+  document.getElementById('login-form').classList.add('hidden');
+  document.getElementById('wl-screen').classList.remove('hidden');
+}
+function doRegister(){
+  const name  = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pass  = document.getElementById('reg-pass').value;
+  const pass2 = document.getElementById('reg-pass2').value;
+  const e=(id,v)=>{const el=document.getElementById(id);el.style.display=v?'block':'none';};
+  let ok=true;
+  e('err-reg-name',  !name);                       if(!name)                         ok=false;
+  e('err-reg-email', !email||!email.includes('@')); if(!email||!email.includes('@')) ok=false;
+  e('err-reg-pass',  pass.length<6);               if(pass.length<6)                ok=false;
+  e('err-reg-pass2', pass!==pass2);                if(pass!==pass2)                 ok=false;
+  if(!ok) return;
+  localStorage.setItem('ns_user', JSON.stringify({name,email,pass}));
+  localStorage.setItem('ns_user_session','1');
+  const _btn = document.getElementById('header-signout-btn');
+  if(_btn) _btn.style.display = 'flex';
+  document.getElementById('reg-success').classList.add('show');
+  setTimeout(()=>{ document.getElementById('auth-gate').classList.add('hidden'); }, 1200);
+}
+function doLogin(){
+  const email = document.getElementById('li-email').value.trim();
+  const pass  = document.getElementById('li-pass').value;
+  const e=(id,v)=>{const el=document.getElementById(id);el.style.display=v?'block':'none';};
+  let ok=true;
+  e('err-li-email',!email); if(!email) ok=false;
+  e('err-li-pass', !pass);  if(!pass)  ok=false;
+  if(!ok) return;
+  const stored=JSON.parse(localStorage.getItem('ns_user')||'null');
+  const wrongEl=document.getElementById('err-login-wrong');
+  if(!stored||stored.email!==email||stored.pass!==pass){
+    wrongEl.style.display='block'; return;
+  }
+  wrongEl.style.display='none';
+  localStorage.setItem('ns_user_session','1');
+  const _btn2 = document.getElementById('header-signout-btn');
+  if(_btn2) _btn2.style.display = 'flex';
+  document.getElementById('auth-gate').classList.add('hidden');
+}
+// session check handled at top of auth gate section
+function doSignOut(){
+  localStorage.removeItem('ns_user_session');
+  const btn = document.getElementById('header-signout-btn');
+  if(btn) btn.style.display = 'none';
+  document.getElementById('auth-gate').classList.remove('hidden');
+  document.getElementById('register-form').classList.add('hidden');
+  document.getElementById('login-form').classList.add('hidden');
+  document.getElementById('wl-screen').classList.remove('hidden');
+}
+</script>
+
+<!-- Install Banner -->
+<div id="install-banner" class="hidden">
+  <div class="install-icon">🥗</div>
+  <div class="install-text">
+    <strong>Install NutriScan</strong>
+    <span>Add to home screen for quick access</span>
+  </div>
+  <button class="install-btn" onclick="triggerInstall()">Install</button>
+  <div class="install-close" onclick="dismissInstall()">×</div>
+</div>
+
+<!-- iOS Install Hint -->
+<div id="ios-hint">
+  <button class="ios-close" onclick="dismissIOSHint()">✕ Close</button>
+  <p>
+    <strong>Install NutriScan on iOS:</strong><br/>
+    Tap the <strong>Share</strong> button (⬆️) in Safari,<br/>
+    then tap <strong>"Add to Home Screen"</strong> 📲<br/>
+    and tap <strong>Add</strong>.
+  </p>
+</div>
+<!-- Offline Banner -->
+<div id="offline-banner" class="hidden">
+  <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5">
+    <line x1="1" y1="1" x2="23" y2="23"/>
+    <path d="M16.72 11.06A10.94 10.94 0 0119 12.55M5 12.55a10.94 10.94 0 015.17-2.39M10.71 5.05A16 16 0 0122.56 9M1.42 9a15.91 15.91 0 014.7-2.88M8.53 16.11a6 6 0 016.95 0M12 20h.01"/>
+  </svg>
+  <span id="offline-msg">📵 No internet connection — please connect to use NutriScan</span>
+  <button class="offline-retry" onclick="retryConnection()" id="offline-retry-btn">Retry</button>
+</div>
+
+<script>
+// ─── Offline / Online Detection ────────────────────────────────────────────────
+const OFFLINE_MESSAGES = {
+  en: '📵 No internet connection — please connect to use NutriScan',
+  ar: '📵 لا يوجد اتصال بالإنترنت — يرجى الاتصال لاستخدام NutriScan',
+  so: '📵 Xiriir internet ma jiro — fadlan ku xidh si aad NutriScan u isticmaasho',
+  fr: '📵 Aucune connexion Internet — veuillez vous connecter pour utiliser NutriScan',
+  es: '📵 Sin conexión a Internet — conéctate para usar NutriScan',
+  zh: '📵 无网络连接 — 请连接网络使用 NutriScan',
+  hi: '📵 इंटरनेट कनेक्शन नहीं है — NutriScan उपयोग करने के लिए कनेक्ट करें',
+  pt: '📵 Sem conexão com a internet — conecte-se para usar o NutriScan',
+  ru: '📵 Нет подключения к интернету — подключитесь для использования NutriScan',
+  de: '📵 Keine Internetverbindung — bitte verbinden Sie sich, um NutriScan zu nutzen',
+  ja: '📵 インターネット接続なし — NutriScanを使用するには接続してください',
+  ko: '📵 인터넷 연결 없음 — NutriScan을 사용하려면 연결하세요',
+  it: '📵 Nessuna connessione Internet — connettiti per usare NutriScan',
+  tr: '📵 İnternet bağlantısı yok — NutriScan\'ı kullanmak için bağlanın',
+  sw: '📵 Hakuna muunganisho wa mtandao — unganisha ili kutumia NutriScan',
+};
+const RETRY_LABELS = {
+  en:'Retry', ar:'إعادة المحاولة', so:'Isku day', fr:'Réessayer', es:'Reintentar',
+  zh:'重试', hi:'पुनः प्रयास', pt:'Tentar novamente', ru:'Повторить', de:'Erneut versuchen',
+};
+
+function updateOfflineBanner() {
+  const banner = document.getElementById('offline-banner');
+  const msg = document.getElementById('offline-msg');
+  const retryBtn = document.getElementById('offline-retry-btn');
+  const analyzeBtn = document.getElementById('analyze-btn');
+  const lang = (typeof currentLangCode !== 'undefined' ? currentLangCode : 'en') || 'en';
+
+  if (!navigator.onLine) {
+    banner.classList.remove('hidden');
+    document.body.classList.add('is-offline');
+    if (msg) msg.textContent = OFFLINE_MESSAGES[lang] || OFFLINE_MESSAGES.en;
+    if (retryBtn) retryBtn.textContent = RETRY_LABELS[lang] || RETRY_LABELS.en;
+    if (analyzeBtn) { analyzeBtn.disabled = true; analyzeBtn.style.opacity = '0.5'; }
+  } else {
+    banner.classList.add('hidden');
+    document.body.classList.remove('is-offline');
+    if (analyzeBtn) { analyzeBtn.disabled = false; analyzeBtn.style.opacity = '1'; }
+  }
+}
+
+function retryConnection() {
+  // Briefly flash the button to show it's checking
+  const btn = document.getElementById('offline-retry-btn');
+  if (btn) { btn.textContent = '...'; btn.disabled = true; }
+  setTimeout(() => {
+    updateOfflineBanner();
+    if (btn) btn.disabled = false;
+  }, 1000);
+}
+
+window.addEventListener('online',  updateOfflineBanner);
+window.addEventListener('offline', updateOfflineBanner);
+// Check on load
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(updateOfflineBanner, 300);
+});
+// Also re-check when language changes (banner message needs to update)
+const _origApplyUIStrings = typeof applyUIStrings === 'function' ? applyUIStrings : null;
+document.addEventListener('languageChanged', updateOfflineBanner);
+</script>
+
+
+<script>
+const FOOD_DB={banana:{sugar:12,sodium:1,healthyFor:["blood pressure"],riskyFor:["diabetes"],details:"Rich in potassium and fiber"}};
+const CONDITIONS={diabetes:{sugarLimit:10},hypertension:{sodiumLimit:200}};
+function logicalFoodAnalysis(foodName, userConditions=[]){
+ const food=FOOD_DB[(foodName||'').toLowerCase()];
+ if(!food) return {status:'normal',message:'Food not found in offline database'};
+ let score=100,details=[];
+ userConditions.forEach(c=>{
+   const d=CONDITIONS[c.toLowerCase()];
+   if(!d) return;
+   if(d.sugarLimit && food.sugar>d.sugarLimit){score-=30;details.push('High sugar for '+c);}
+   if(d.sodiumLimit && food.sodium>d.sodiumLimit){score-=30;details.push('High sodium for '+c);}
+ });
+ return {status:score<50?'risky':'healthy',score,details,food};
+}
+</script>
+
+</body>
